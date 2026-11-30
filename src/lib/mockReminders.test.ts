@@ -115,6 +115,13 @@ describe("reminderProgress", () => {
 
 describe("validateReminderDraft", () => {
   const draft = { studentUid: "s", message: "Hi", deadline: null, moduleIds: ["m04-probability-trees"] };
+  it("allows 100 modules and rejects 101", () => {
+    const moduleIds = Array.from({ length: 100 }, (_, index) => `synthetic-module-${index + 1}`);
+    expect(validateReminderDraft({ ...draft, moduleIds })).toBeNull();
+    expect(validateReminderDraft({ ...draft, moduleIds: [...moduleIds, "synthetic-module-101"] }))
+      .toBe("Choose up to 100 modules.");
+  });
+
   it("accepts a complete draft and explains what is missing", () => {
     expect(validateReminderDraft(draft)).toBeNull();
     expect(validateReminderDraft({ ...draft, message: "  " })).toMatch(/message/);

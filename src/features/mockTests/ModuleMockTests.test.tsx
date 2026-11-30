@@ -17,6 +17,7 @@ function attempt(moduleId: string, overrides: Partial<MockAttempt>): MockAttempt
 
 const cloud = vi.hoisted(() => ({
   published: new Set<string>(),
+  drafts: new Set<string>(),
   attempts: new Map<string, unknown>(),
   deadlines: new Map<string, string>(),
   practiceModuleIds: [] as string[],
@@ -34,7 +35,10 @@ vi.mock("../../hooks/usePracticeSnapshot", () => ({
 }));
 
 vi.mock("../../lib/cloudMockTests", () => ({
-  getMockTestMeta: vi.fn(async (moduleId: string) => (cloud.published.has(moduleId) ? { moduleId, status: "published" } : null)),
+  getMockTestMeta: vi.fn(async (moduleId: string) => {
+    if (cloud.published.has(moduleId)) return { moduleId, status: "published" };
+    return cloud.drafts.has(moduleId) ? { moduleId, status: "draft" } : null;
+  }),
   getMockAttempt: vi.fn(async (_uid: string, moduleId: string) => cloud.attempts.get(moduleId) ?? null),
   listMockAttempts: vi.fn(async () => [...cloud.attempts.values()]),
   finalizeExpiredMockAttempt: vi.fn(), finishMockAttempt: vi.fn(), getMockQuestions: vi.fn(), gradeMockAttempt: vi.fn(async (value: unknown) => value),
@@ -105,6 +109,7 @@ describe("Module Tests priority board", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(now);
     cloud.published = new Set(["m01-rates-and-returns", "m02-time-value-of-money", "m03-statistical-measures", "m04-probability-trees"]);
+    cloud.drafts.clear();
     cloud.attempts = new Map<string, unknown>([
       // A first try below 6/8, its final attempt still to take.
       ["m01-rates-and-returns", attempt("m01-rates-and-returns", { score: 4 })],
@@ -239,13 +244,24 @@ describe("Module Tests priority board", () => {
     expect(root.findAll((node) => node.props.className === "mock-next")).toHaveLength(0);
   });
 
-  it("groups tests by topic and hides a topic with no published test from the student", async () => {
+  it("hides Corporate Issuers from the student until its first test is published", async () => {
+    const moduleId = "ci01-organizational-forms-and-ownership";
+    cloud.drafts.add(moduleId);
     const student = (await render("student")).root;
     expect(topicNames(student)).toEqual(["Quantitative Methods"]);
     // With a single topic there is nothing to switch between.
     expect(student.findAll((node) => node.props.className === "mock-switch")).toHaveLength(0);
     await act(async () => tree!.unmount());
-    expect(topicNames((await render("tutor")).root)).toEqual(["Quantitative Methods", "Economics"]);
+    expect(topicNames((await render("tutor")).root)).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
+    await act(async () => tree!.unmount());
+
+    cloud.drafts.delete(moduleId);
+    cloud.published.add(moduleId);
+    const published = (await render("student")).root;
+    expect(topicNames(published)).toEqual(["Quantitative Methods", "Corporate Issuers"]);
+    expect(cardTitles(topicSection(published, "Corporate Issuers"))).toEqual([
+      "Organizational Forms, Corporate Issuer Features, and Ownership",
+    ]);
   });
 
   it("shows a published Economics test in its own group, labelled by topic", async () => {

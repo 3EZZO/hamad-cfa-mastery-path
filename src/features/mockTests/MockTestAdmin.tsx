@@ -220,10 +220,10 @@ export function MockTestAdmin({ notify, reminderPreset = null }: {
     }
   };
 
-  const openResult = (module: { id: string; topic?: MockTopic }) => {
+  const openResult = (test: { id: string; topic: string }) => {
     if (!studentUid) return;
-    const rowKey = `${studentUid}-${module.id}`;
-    setResultsTopic(module.topic ?? "Quantitative Methods");
+    const rowKey = `${studentUid}-${test.id}`;
+    setResultsTopic(MOCK_TOPICS.find(topic => topic === test.topic) ?? "all");
     setExpanded(rowKey);
     window.setTimeout(() => reveal(`mock-result-${rowKey}`), 50);
   };
@@ -517,7 +517,7 @@ export function MockTestAdmin({ notify, reminderPreset = null }: {
                       </button>
                     )}
                     {attempt && (
-                      <button type="button" className="button" disabled={busy} onClick={() => openResult({ id: paper.id })}>
+                      <button type="button" className="button" disabled={busy} onClick={() => openResult(paper)}>
                         <ClipboardCheck size={16} />Result
                       </button>
                     )}
@@ -563,7 +563,7 @@ export function MockTestAdmin({ notify, reminderPreset = null }: {
               {students.flatMap(student => {
                 // Modules without an uploaded test and without an attempt add nothing to the table.
                 const shown = (id: string) => attempts.some(entry => entry.id === mockAttemptId(student.uid, id)) || metas.some(entry => entry.moduleId === id);
-                // Papers are listed after the Quantitative Methods module tests, under their own heading.
+                // Papers are listed after the module tests, under their own heading.
                 const listed = [
                   ...MOCK_MODULES.filter(module => (resultsTopic === "all" || module.topic === resultsTopic) && shown(module.id))
                     .map(module => ({ id: module.id, group: module.topic as string, label: mockModuleLabel(module) })),

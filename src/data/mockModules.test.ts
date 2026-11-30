@@ -21,16 +21,18 @@ describe("MOCK_MODULES", () => {
   });
 
   it("lists topics in curriculum order, each module once", () => {
-    expect(MOCK_TOPICS).toEqual(["Quantitative Methods", "Economics"]);
+    expect(MOCK_TOPICS).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
     expect(MOCK_TOPICS.flatMap(topic => mockModulesInTopic(topic))).toEqual([...MOCK_MODULES]);
   });
 
   it("uses unique ids that the mock test upload accepts", () => {
     const ids = MOCK_MODULES.map(module => module.id);
     expect(new Set(ids).size).toBe(ids.length);
+    const prefixes = { "Quantitative Methods": "m", Economics: "e", "Corporate Issuers": "ci" };
     for (const module of MOCK_MODULES) {
-      expect(module.id).toMatch(module.topic === "Economics" ? /^e\d{2}-[a-z0-9-]+$/ : /^m\d{2}-[a-z0-9-]+$/);
-      expect(Number(module.id.slice(1, 3))).toBe(module.number);
+      const prefix = prefixes[module.topic];
+      expect(module.id).toMatch(new RegExp(`^${prefix}\\d{2}-[a-z0-9-]+$`));
+      expect(Number(module.id.slice(prefix.length, prefix.length + 2))).toBe(module.number);
     }
   });
 
@@ -53,6 +55,18 @@ describe("MOCK_MODULES", () => {
     ]);
   });
 
+  it("registers the seven permanent Corporate Issuers ids in curriculum order", () => {
+    expect(mockModulesInTopic("Corporate Issuers").map(module => module.id)).toEqual([
+      "ci01-organizational-forms-and-ownership",
+      "ci02-investors-and-other-stakeholders",
+      "ci03-corporate-governance",
+      "ci04-working-capital-and-liquidity",
+      "ci05-capital-investments-and-allocation",
+      "ci06-capital-structure",
+      "ci07-business-models",
+    ]);
+  });
+
   it("finds a module by id", () => {
     expect(mockModuleById("m11-big-data-techniques")?.number).toBe(11);
     expect(mockModuleById("e03-fiscal-policy")?.topic).toBe("Economics");
@@ -66,6 +80,9 @@ describe("MOCK_MODULES", () => {
     expect(mockModuleLabel(econ1)).toBe("Economics · Module 1");
     expect(mockModuleCode(quant1)).toBe("QM1");
     expect(mockModuleCode(econ1)).toBe("EC1");
+    const ci1 = mockModuleById("ci01-organizational-forms-and-ownership")!;
+    expect(mockModuleLabel(ci1)).toBe("Corporate Issuers · Module 1");
+    expect(mockModuleCode(ci1)).toBe("CI1");
   });
 
   it("maps every test to curriculum modules that exist", () => {
@@ -77,6 +94,9 @@ describe("MOCK_MODULES", () => {
     // Economics follows the 2027 outline one to one: EC1 = Module 012 … EC8 = Module 019.
     expect(mockModulesInTopic("Economics").map(module => module.catalogIds)).toEqual(
       [12, 13, 14, 15, 16, 17, 18, 19].map(number => [`cfa-2027-outline-m0${number}`]),
+    );
+    expect(mockModulesInTopic("Corporate Issuers").map(module => module.catalogIds)).toEqual(
+      [20, 21, 22, 23, 24, 25, 26].map(number => [`cfa-2027-outline-m0${number}`]),
     );
     // Each catalog module stays within its own topic.
     for (const module of MOCK_MODULES) {
@@ -90,6 +110,7 @@ describe("MOCK_MODULES", () => {
     expect(mockModulesForCatalog(["cfa-2027-outline-m007"]).map(module => mockModuleCode(module))).toEqual(["QM7", "QM8", "QM9"]);
     expect(mockModulesForCatalog(["cfa-2027-outline-m018", "cfa-2027-outline-m020"]).map(module => module.id)).toEqual([
       "e07-capital-flows-fx-market",
+      "ci01-organizational-forms-and-ownership",
     ]);
   });
 

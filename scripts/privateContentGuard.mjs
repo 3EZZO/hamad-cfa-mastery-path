@@ -27,6 +27,9 @@ export const FORBIDDEN_FILE_PATTERNS = [
   /^question-bank\.json$/i,
   /^questions\.jsonl$/i,
   /^finquiz-\d+-(?:prompt|explanation)\.png$/i,
+  // Standalone Corporate Issuers bank exports and module mock notes.
+  /^(?:ci|corporate[-_]issuers)[-_](?:question[-_])?bank\.(?:jsonl?|zip)$/i,
+  /^ci0[1-7][-_](?:[a-z0-9]+[-_])*notes\.(?:md|txt|json)$/i,
 ];
 
 export const FORBIDDEN_CONTENT_MARKERS = [

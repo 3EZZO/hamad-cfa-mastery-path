@@ -10,6 +10,13 @@ describe("testsForWeek", () => {
       "e06-international-trade",
       "e07-capital-flows-fx-market",
       "e08-exchange-rate-calculations",
+      "ci01-organizational-forms-and-ownership",
+      "ci02-investors-and-other-stakeholders",
+      "ci03-corporate-governance",
+      "ci04-working-capital-and-liquidity",
+      "ci05-capital-investments-and-allocation",
+      "ci06-capital-structure",
+      "ci07-business-models",
     ]);
   });
 

@@ -87,7 +87,7 @@ export function isMockPaperId(id: string): boolean {
   return MOCK_PAPERS.some(entry => entry.id === id);
 }
 
-/** Module tests of a paper's topic (QM and Economics have them; other topics have none yet). */
+/** Module tests of a paper's topic, in curriculum order. */
 export function paperModuleTestIds(paperId: string): string[] {
   const topic = mockPaperById(paperId)?.topic;
   return MOCK_MODULES.filter(module => module.topic === topic).map(module => module.id);

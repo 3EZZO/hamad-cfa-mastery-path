@@ -93,10 +93,12 @@ describe("Tutor Admin module tests by topic", () => {
       meta("e01-firm-and-market-structures", "draft"),
       meta("e02-understanding-business-cycles", "draft"),
       meta("e03-fiscal-policy", "published"),
+      meta("ci01-organizational-forms-and-ownership", "published"),
     ];
     state.attempts = [
       attempt("m01-rates-and-returns"),
       attempt("e03-fiscal-policy"),
+      attempt("ci01-organizational-forms-and-ownership"),
       // A final attempt: 5/8 first try, then the final.
       attempt("m02-time-value-of-money", { attemptNumber: 2, firstTryScore: 5 }),
     ];
@@ -118,6 +120,7 @@ describe("Tutor Admin module tests by topic", () => {
     const econ = topicGroup(root, "Economics");
     expect(topicCounts(root, "Economics")).toBe("3 of 8 uploaded · 1 published · 2 drafts");
     expect(econ.findAll((node) => node.props.className === "mock-admin__module")).toHaveLength(8);
+    expect(topicCounts(root, "Corporate Issuers")).toBe("1 of 7 uploaded · 1 published");
   });
 
   it("publishes every draft in a topic after one confirmation that lists them", async () => {
@@ -157,12 +160,38 @@ describe("Tutor Admin module tests by topic", () => {
     const root = await render();
     const table = () => root.findByProps({ className: "mock-table mock-admin__results" });
     const headings = () => table().findAll((node) => node.props.className === "mock-admin__topic-row").map(textOf);
-    expect(headings()).toEqual(["Quantitative Methods", "Economics"]);
-    await act(async () => button(root.find((node) => node.props["aria-label"] === "Show results for"), "Economics").props.onClick());
+    const filters = root.find((node) => node.props["aria-label"] === "Show results for");
+    expect(headings()).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
+    await act(async () => button(filters, "Economics").props.onClick());
     expect(headings()).toEqual(["Economics"]);
     const modules = table().findByType("tbody").findAll((node) => node.type === "tr" && node.props.className === undefined)
       .map((row) => textOf(row.findAllByType("td")[0]));
     expect(modules).toEqual(["Economics · Module 1", "Economics · Module 2", "Economics · Module 3"]);
+
+    await act(async () => button(filters, "Corporate Issuers").props.onClick());
+    expect(headings()).toEqual(["Corporate Issuers"]);
+    const ciRow = table().findByProps({ id: "mock-result-student-1-ci01-organizational-forms-and-ownership" });
+    expect(ciRow.findAllByType("td").map(textOf).slice(0, 3)).toEqual([
+      "Corporate Issuers · Module 1", "Completed", "7/8 first try",
+    ]);
+  });
+
+  it.each([
+    ["ci-paper-01", "Corporate Issuers Paper", "Corporate Issuers"],
+    ["fsa-paper-01", "Financial Statement Analysis Paper", "All topics"],
+  ])("opens the %s result with the appropriate topic filter", async (id, title, filter) => {
+    vi.stubGlobal("window", { setTimeout: vi.fn() });
+    state.metas.push({ ...meta(id, "published"), schemaVersion: 2, kind: "paper", questionCount: 45, durationSeconds: 4050 });
+    state.attempts.push(attempt(id, { score: 38, questionCount: 45 }));
+    const root = await render();
+    const filters = root.findByProps({ "aria-label": "Show results for" });
+    await act(async () => button(filters, "Economics").props.onClick());
+    const paper = root.find((node) => node.type === "article" && node.findAllByType("strong").some((label) => textOf(label) === title));
+    await act(async () => button(paper, "Result").props.onClick());
+    expect(button(filters, filter).props["aria-pressed"]).toBe(true);
+    const result = root.findByProps({ id: `mock-result-student-1-${id}` });
+    expect(textOf(result.findAllByType("td")[0]!)).toBe(title);
+    expect(textOf(button(result, "Hide"))).toBe("Hide");
   });
 });
 

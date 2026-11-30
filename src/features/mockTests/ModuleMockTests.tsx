@@ -139,7 +139,8 @@ export function ModuleMockTests({
       try {
         const meta = await getMockTestMeta(module.id).catch(() => null);
         if (isTutor) return { module, meta, attempt: null, error: "" };
-        let attempt = meta ? await getMockAttempt(uid, module.id) : null;
+        if (meta?.status !== "published") return { module, meta: null, attempt: null, error: "" };
+        let attempt = await getMockAttempt(uid, module.id);
         // An attempt whose clock ran out while the app was closed is locked
         // with the answers already saved, then graded.
         if (attempt && mockAttemptView(attempt, Date.now()) === "expired") {
