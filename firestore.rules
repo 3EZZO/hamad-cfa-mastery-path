@@ -726,7 +726,7 @@ service cloud.firestore {
           || (data.deadline is string && data.deadline.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && data.moduleIds is list
         && data.moduleIds.size() >= 1
-        && data.moduleIds.size() <= 20;
+        && data.moduleIds.size() <= 100;
     }
 
     function mockReminderTutorCancel() {

@@ -6,6 +6,7 @@
  */
 
 export const REMINDER_MESSAGE_MAX = 1000;
+export const REMINDER_MAX_MODULES = 100;
 export const REMINDER_URGENT_MS = 24 * 60 * 60 * 1000;
 
 export type MockReminderStatus = "active" | "cancelled";
@@ -147,6 +148,7 @@ export function validateReminderDraft(draft: ReminderDraft): string | null {
   if (!message) return "Write a message.";
   if (message.length > REMINDER_MESSAGE_MAX) return `Keep the message under ${REMINDER_MESSAGE_MAX} characters.`;
   if (draft.moduleIds.length === 0) return "Choose at least one module.";
+  if (draft.moduleIds.length > REMINDER_MAX_MODULES) return `Choose up to ${REMINDER_MAX_MODULES} modules.`;
   if (draft.deadline !== null && !isReminderDate(draft.deadline)) return "Choose a valid deadline date.";
   return null;
 }

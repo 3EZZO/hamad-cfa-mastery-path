@@ -212,6 +212,31 @@ afterAll(async () => {
   }
 });
 
+describe("mock reminder rules (emulator)", () => {
+  const moduleIds = Array.from({ length: 100 }, (_, index) => `synthetic-module-${index + 1}`);
+  const oversizedModuleIds = [...moduleIds, "synthetic-module-101"];
+
+  function draft(ids: string[]) {
+    return {
+      studentUid: student.uid, moduleIds: ids, message: "Complete the assigned tests.", deadline: null,
+      status: "active", createdAt: serverTimestamp(), createdBy: tutor.uid,
+      editedAt: null, cancelledAt: null, seenAt: null, acknowledgedAt: null,
+    };
+  }
+
+  it("allows a tutor to create a reminder with 100 modules and denies 101", async () => {
+    await setDoc(ref(tutor, "mockReminders", "create-100"), draft(moduleIds));
+    await expectDenied(setDoc(ref(tutor, "mockReminders", "create-101"), draft(oversizedModuleIds)));
+  });
+
+  it("allows a tutor to edit a reminder to 100 modules and denies 101", async () => {
+    const reminder = ref(tutor, "mockReminders", "edit-module-limit");
+    await setDoc(reminder, draft(moduleIds.slice(0, 1)));
+    await updateDoc(reminder, { moduleIds, editedAt: serverTimestamp() });
+    await expectDenied(updateDoc(reminder, { moduleIds: oversizedModuleIds, editedAt: serverTimestamp() }));
+  });
+});
+
 describe("mock test and paper rules (emulator)", () => {
   it("lets the tutor upload a 45-question paper draft with tags and tutor-only sources", async () => {
     await uploadBatch(tutor, paper).commit();

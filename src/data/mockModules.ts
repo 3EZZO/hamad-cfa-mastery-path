@@ -5,7 +5,7 @@
  * once a test has been published. Numbers restart at 1 in each topic, so a
  * module is only unambiguous together with its topic (see mockModuleLabel).
  */
-export type MockTopic = "Quantitative Methods" | "Economics";
+export type MockTopic = "Quantitative Methods" | "Economics" | "Corporate Issuers";
 
 export interface MockModule {
   id: string;
@@ -23,10 +23,11 @@ export interface MockModule {
 }
 
 /** Topics in curriculum order, which is also the display order. */
-export const MOCK_TOPICS: readonly MockTopic[] = ["Quantitative Methods", "Economics"];
+export const MOCK_TOPICS: readonly MockTopic[] = ["Quantitative Methods", "Economics", "Corporate Issuers"];
 
 const QM: MockTopic = "Quantitative Methods";
 const EC: MockTopic = "Economics";
+const CI: MockTopic = "Corporate Issuers";
 const m = (number: number) => `cfa-2027-outline-m${String(number).padStart(3, "0")}`;
 
 export const MOCK_MODULES: readonly MockModule[] = [
@@ -49,11 +50,19 @@ export const MOCK_MODULES: readonly MockModule[] = [
   { id: "e06-international-trade", topic: EC, number: 6, title: "International Trade", catalogIds: [m(17)] },
   { id: "e07-capital-flows-fx-market", topic: EC, number: 7, title: "Capital Flows and the FX Market", catalogIds: [m(18)] },
   { id: "e08-exchange-rate-calculations", topic: EC, number: 8, title: "Exchange Rate Calculations", catalogIds: [m(19)] },
+  { id: "ci01-organizational-forms-and-ownership", topic: CI, number: 1, title: "Organizational Forms, Corporate Issuer Features, and Ownership", catalogIds: [m(20)] },
+  { id: "ci02-investors-and-other-stakeholders", topic: CI, number: 2, title: "Investors and Other Stakeholders", catalogIds: [m(21)] },
+  { id: "ci03-corporate-governance", topic: CI, number: 3, title: "Corporate Governance: Conflicts, Mechanisms, Risks, and Benefits", catalogIds: [m(22)] },
+  { id: "ci04-working-capital-and-liquidity", topic: CI, number: 4, title: "Working Capital and Liquidity", catalogIds: [m(23)] },
+  { id: "ci05-capital-investments-and-allocation", topic: CI, number: 5, title: "Capital Investments and Capital Allocation", catalogIds: [m(24)] },
+  { id: "ci06-capital-structure", topic: CI, number: 6, title: "Capital Structure", catalogIds: [m(25)] },
+  { id: "ci07-business-models", topic: CI, number: 7, title: "Business Models", catalogIds: [m(26)] },
 ];
 
 const TOPIC_LABEL: Record<MockTopic, { short: string; code: string }> = {
   "Quantitative Methods": { short: "Quant", code: "QM" },
   Economics: { short: "Economics", code: "EC" },
+  "Corporate Issuers": { short: "Corporate Issuers", code: "CI" },
 };
 
 export function mockModuleById(id: string): MockModule | undefined {
