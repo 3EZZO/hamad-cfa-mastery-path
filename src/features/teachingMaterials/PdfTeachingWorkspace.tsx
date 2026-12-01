@@ -11,8 +11,8 @@ import { quickCheckLine, quickCheckPool, type QuickCheckResult } from "./quickCh
 import {
   MaterialServiceError, teachingMaterialService, type RecipientShares,
 } from "../../lib/cloudTeachingMaterials";
-import { teachingRunIdFor, type TeachingHostClock, type TeachingSessionEnvelope } from "../liveSession/teachingHost";
-import { formatSessionTime } from "../liveSession/useSessionTimer";
+import { teachingRunIdFor, type TeachingHostClock, type TeachingSessionEnvelope } from "./teachingHost";
+import { formatSessionTime } from "./useSessionTimer";
 import { materialLabel, type MaterialGrant, type MaterialReceipt, type ReaderPreference } from "./materialTypes";
 import { PdfOpenError } from "./pdfErrors";
 import type { ReaderErrorCopy, ReaderView } from "./PdfReader";

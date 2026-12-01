@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useTeachingHostClock, type TeachingHostClock, type TeachingSurface } from "../liveSession/teachingHost";
+import { useTeachingHostClock, type TeachingHostClock } from "./teachingHost";
 import { useTeachingSessionRecord } from "./useTeachingSessionRecord";
 import { TutorNotesPanel } from "./TutorNotesPanel";
 import type { TeachingMaterialService } from "../../lib/cloudTeachingMaterials";
@@ -46,9 +46,9 @@ afterEach(async () => {
 
 let host: TeachingHostClock;
 let record: ReturnType<typeof useTeachingSessionRecord>;
-function Harness({ surface, rehearsal, sessionNumber = 3 }: { surface: TeachingSurface; rehearsal: boolean; sessionNumber?: number }) {
+function Harness({ rehearsal, sessionNumber = 3 }: { rehearsal: boolean; sessionNumber?: number }) {
   host = useTeachingHostClock({ durationMinutes: 150, active: true });
-  record = useTeachingSessionRecord({ tutorUid: "tutor-1", sessionNumber, hostClock: host, surface, guidedRunId: null, rehearsal });
+  record = useTeachingSessionRecord({ tutorUid: "tutor-1", sessionNumber, hostClock: host, rehearsal });
   return null;
 }
 
@@ -57,24 +57,15 @@ async function settle(ms = 0) {
 }
 
 describe("private teaching-session record", () => {
-  it("is not created for a guided-only session", async () => {
-    await act(async () => { tree = create(<Harness surface="guided" rehearsal={false} />); });
-    await settle();
-    await act(async () => host.timer.start(150));
-    await settle(5_000);
-    expect(fake.saveTeachingEnvelope).not.toHaveBeenCalled();
-    expect(Object.keys(store)).toEqual([]);
-  });
-
-  it("is not created while the default PDF surface is only viewed", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+  it("is not created when the PDF workspace is only viewed", async () => {
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle(5_000);
     expect(fake.saveTeachingEnvelope).not.toHaveBeenCalled();
     expect(Object.keys(store)).toEqual([]);
   });
 
   it("is created when the session clock starts on the PDF surface", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     await act(async () => host.timer.start(150));
     await settle(3_000);
@@ -82,7 +73,7 @@ describe("private teaching-session record", () => {
   });
 
   it("records PDF teaching: clock, selected PDF and history, via compare-and-set", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     await act(async () => record.selectVersion(VERSION_A));
     await act(async () => record.recordOpened(VERSION_A));
@@ -93,11 +84,13 @@ describe("private teaching-session record", () => {
     expect(expected).toBe(0);
     expect(envelope).toMatchObject({ runId: "session-03", sessionNumber: 3, rehearsal: false, surface: "pdf", selectedVersionId: VERSION_A, status: "teaching" });
     expect(envelope.history.map((entry: { versionId: string }) => entry.versionId)).toEqual([VERSION_A]);
-    expect(JSON.parse(store["hamad-teaching-host:tutor-1:session-03"]!).selectedVersionId).toBe(VERSION_A);
+    expect(JSON.parse(store["hamad-teaching-host:tutor-1:session-03"]!)).toMatchObject({
+      selectedVersionId: VERSION_A, surface: "pdf",
+    });
   });
 
   it("saves taught pages with the record and keeps time for the next save", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     await act(async () => record.selectVersion(VERSION_A));
     await act(async () => host.timer.start(150));
@@ -126,13 +119,13 @@ describe("private teaching-session record", () => {
       surface: "pdf", selectedVersionId: VERSION_A, guidedRunId: null, history: [], revision: 2, updatedAtClient: new Date(T0 - 60_000).toISOString(),
       coverage: [{ versionId: VERSION_A, pages: "1-2", seconds: 30 }],
     });
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     expect(record.coverage).toEqual([{ versionId: VERSION_A, pages: "1-3", seconds: 40 }]);
   });
 
   it("never records coverage while practising", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal />); });
+    await act(async () => { tree = create(<Harness rehearsal />); });
     await settle();
     await act(async () => { record.markPageTaught(VERSION_A, 1); record.addTeachingSeconds(VERSION_A, 30); });
     await settle(5_000);
@@ -141,7 +134,7 @@ describe("private teaching-session record", () => {
   });
 
   it("writes nothing to the cloud or device while practising (rehearsal)", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal />); });
+    await act(async () => { tree = create(<Harness rehearsal />); });
     await settle();
     await act(async () => record.selectVersion(VERSION_B));
     await act(async () => record.recordOpened(VERSION_B));
@@ -150,24 +143,52 @@ describe("private teaching-session record", () => {
     expect(Object.keys(store)).toEqual([]);
   });
 
-  it("restores a recorded clock paused, never counting the time away", async () => {
+  it("restores legacy Guided cloud and device checkpoints as one paused PDF session", async () => {
+    store["hamad-teaching-host:tutor-1:session-03"] = JSON.stringify({
+      clock: { status: "paused", durationMs: 9_000_000, elapsedBeforeRunMs: 720_000, runningSince: null, updatedAt: new Date(T0).toISOString() },
+      surface: "guided", selectedVersionId: VERSION_B, history: [], status: "paused", savedAt: new Date(T0).toISOString(),
+    });
     fake.loadTeachingEnvelope.mockResolvedValue({
       schemaVersion: 1, ownerUid: "tutor-1", runId: "session-03", sessionNumber: 3, rehearsal: false, status: "teaching",
       clock: { status: "running", durationMs: 9_000_000, elapsedBeforeRunMs: 600_000, runningSince: new Date(T0 - 120_000).toISOString(), updatedAt: new Date(T0 - 60_000).toISOString() },
-      surface: "pdf", selectedVersionId: VERSION_A, guidedRunId: null, history: [], revision: 4, updatedAtClient: new Date(T0 - 60_000).toISOString(),
+      surface: "guided", selectedVersionId: VERSION_A, guidedRunId: "legacy-run", history: [], revision: 4, updatedAtClient: new Date(T0 - 60_000).toISOString(),
     });
     vi.setSystemTime(T0 + 3 * 3_600_000);
-    await act(async () => { tree = create(<Harness surface="guided" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     expect(host.timer.current().status).toBe("paused");
-    // 10 min recorded + 1 min evidenced before capture; 3 hours away do not count.
-    expect(host.timer.current().elapsedBeforeRunMs).toBe(660_000);
+    // The 12-minute local checkpoint is ahead of the 11 minutes recorded in the cloud.
+    expect(host.timer.current().elapsedBeforeRunMs).toBe(720_000);
+    expect(record.selectedVersionId).toBe(VERSION_B);
+    await settle(3_000);
+    const [draft, revision] = fake.saveTeachingEnvelope.mock.calls.at(-1)!;
+    expect(revision).toBe(4);
+    expect(draft).toMatchObject({
+      surface: "pdf", guidedRunId: null, selectedVersionId: VERSION_B,
+      clock: { status: "paused", elapsedBeforeRunMs: 720_000 },
+    });
+  });
+
+  it("discards a rehearsed PDF selection before the next teaching save", async () => {
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
+    await act(async () => record.selectVersion(VERSION_A));
+    await settle(3_000);
+    const saves = fake.saveTeachingEnvelope.mock.calls.length;
+    await act(async () => tree!.update(<Harness rehearsal />));
+    await act(async () => record.selectVersion(VERSION_B));
+    expect(record.selectedVersionId).toBe(VERSION_B);
+    await settle(3_000);
+    expect(fake.saveTeachingEnvelope.mock.calls).toHaveLength(saves);
+    await act(async () => tree!.update(<Harness rehearsal={false} />));
     expect(record.selectedVersionId).toBe(VERSION_A);
-    expect(record.restoredSurface).toBe("pdf");
+    await act(async () => host.timer.start());
+    await settle(3_000);
+    expect(fake.saveTeachingEnvelope.mock.calls.at(-1)![0]).toMatchObject({ selectedVersionId: VERSION_A });
+    expect(JSON.parse(store["hamad-teaching-host:tutor-1:session-03"]!).selectedVersionId).toBe(VERSION_A);
   });
 
   it("finishing PDF teaching pauses the clock and saves privately", async () => {
-    await act(async () => { tree = create(<Harness surface="pdf" rehearsal={false} />); });
+    await act(async () => { tree = create(<Harness rehearsal={false} />); });
     await settle();
     await act(async () => host.timer.start(150));
     await act(async () => record.finish());

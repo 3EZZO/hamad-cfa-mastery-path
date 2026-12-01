@@ -1,6 +1,6 @@
 import { Calculator, CheckCircle2, CircleAlert, ListChecks, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { nextQuickCheck, type QuickCheckItem, type QuickCheckResult } from "./quickCheckModel";
 
 const LETTERS = ["A", "B", "C"];

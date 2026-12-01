@@ -64,7 +64,7 @@ import {
 import {
   parseTeachingEnvelope,
   type TeachingSessionEnvelope,
-} from "../features/liveSession/teachingHost";
+} from "../features/teachingMaterials/teachingHost";
 
 /**
  * Firestore side of teaching materials: tutor catalogue and manifests,

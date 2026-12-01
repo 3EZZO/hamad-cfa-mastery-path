@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { SessionTimerSnapshot } from "./types";
+import type { SessionTimerSnapshot } from "./sessionClock";
 import {
   activeClockBoundary, CLOCK_CHECKPOINT_MS, elapsedTimerMs,
   MAX_SESSION_ELAPSED_MS, pauseSessionTimer, recoverSessionTimer,
@@ -38,7 +38,7 @@ export interface SessionTimerController {
   reset: (durationMinutes?: number) => void;
   /** Latest published snapshot, readable synchronously inside handlers. */
   current: () => SessionTimerSnapshot;
-  /** Publish a reconciled snapshot (session host adoption/attachment only). */
+  /** Publish a reconciled snapshot (session host adoption only). */
   replace: (next: SessionTimerSnapshot) => void;
 }
 

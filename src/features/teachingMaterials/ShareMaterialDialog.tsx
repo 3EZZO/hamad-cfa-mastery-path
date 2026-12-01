@@ -1,6 +1,6 @@
 import { RefreshCw, Send, ShieldOff, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import {
   materialLabel, MAX_GRANT_MESSAGE, receiptCountsAsOpened,
   type MaterialGrant, type MaterialReceipt, type TeachingMaterialVersion,

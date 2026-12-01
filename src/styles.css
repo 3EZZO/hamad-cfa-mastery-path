@@ -195,7 +195,7 @@ blockquote {
 
 /* Headings share the interface sans (--font-heading); only page titles take
    the editorial serif (typography.css). Question stems keep the reading sans. */
-:where(h1, h2):where(:not(.practice-question h2, #ls-candidate-title)) {
+:where(h1, h2):where(:not(.practice-question h2)) {
   font-family: var(--font-heading);
   letter-spacing: var(--tracking-normal);
 }

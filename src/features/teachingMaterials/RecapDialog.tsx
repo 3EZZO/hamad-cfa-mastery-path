@@ -1,7 +1,7 @@
 import { RefreshCw, Send, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MaterialServiceError, type TeachingMaterialService } from "../../lib/cloudTeachingMaterials";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { describePages } from "./coverageModel";
 import { MAX_RECAP_NEXT_STEP_CHARS, recapHasContent, sanitizeRecapInput, type RecapInput, type SessionRecap } from "./recapModel";
 

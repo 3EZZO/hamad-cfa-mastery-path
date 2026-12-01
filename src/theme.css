@@ -1,5 +1,5 @@
 /* Explicit, device-local dark theme. Light styles remain unchanged.
-   Slate reading surfaces, blue actions, teal questions, violet answers. */
+   Shared app, reader, and dialog colors. */
 .data-actions .theme-toggle,
 .ls-session-switcher button.theme-toggle {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -11,11 +11,6 @@
   background: var(--surface-2, #f7f9fc);
 }
 .theme-toggle svg { flex-shrink: 0; }
-.ls-session-switcher > small { min-width: 0; flex: 1; }
-@media (min-width: 601px) and (max-width: 1100px) {
-  .ls-session-switcher > small { display: none; }
-  .ls-session-switcher button.theme-toggle { margin-left: auto; }
-}
 .theme-toggle:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 700px) {
   .data-actions .theme-toggle span, .ls-session-switcher .theme-toggle span { display: none; }
@@ -145,161 +140,9 @@ html:root[data-theme="dark"] .timeline-week :is(
   .session-plan-card > div:first-child strong, .session-plan-card > p,
   .reading-coverage li small) { color: var(--muted); }
 
-/* Variables cover both the workspace and its body-mounted library/dialog portals. */
-html:root[data-theme="dark"] .live-session {
-  color-scheme: dark;
-  --ls-navy: #f2ecde; --ls-navy-2: #d8d0be; --ls-ink: #f2ecde;
-  --ls-slate: #d8d0be; --ls-muted: #aeb1bc; --ls-cloud: #0a1120;
-  --ls-line: #3a4864; --ls-line-strong: #56647f;
-  --ls-teal: #8fd3b6; --ls-teal-deep: #8fd3b6;
-  --ls-green: #8fd3b6; --ls-green-pale: #16352d;
-  --ls-amber: #e2c27a; --ls-amber-pale: #3a3020;
-  --ls-red: #f2a7ae; --ls-red-pale: #43222a;
-  --ls-violet: #c9bcff; --ls-violet-pale: #322f4b;
-  --ls-shadow: 0 24px 70px #0005; --ls-shadow-soft: 0 10px 30px #0003;
-  color: var(--ink); background: var(--paper);
-}
-html:root[data-theme="dark"] .live-session.ls-library-backdrop { background: #050a14d9; }
-html:root[data-theme="dark"] :is(.ls-library, .ls-launch, .ls-private-setup,
-  .ls-deck-console, .ls-runner__grid, .ls-command-search, .ls-closeout__metrics,
-  .ls-candidate, .ls-reference-drawer, .ls-panel-jumps) { background: var(--paper); color: var(--ink); }
-html:root[data-theme="dark"] .live-session :is(
-  .ls-button--quiet, .ls-icon-button, .ls-private-setup__card, .ls-route-card,
-  .ls-route-card__check, .ls-preflight__grid > label, .ls-offline-card, .ls-checkbox,
-  .ls-offline-card__icon, .ls-preflight-panel, .ls-preflight-check,
-  .ls-preflight-panel__actions > label, .ls-preflight-panel__remove,
-  .ls-stage-strip, .ls-deck-tools, .ls-deck-tools > summary, .ls-deck-tools__popover,
-  .ls-deck-console__coverage, .ls-deck-select, .ls-command-search > label, .ls-filter-control,
-  .ls-search-results, .ls-search-results__list > button, .ls-stage-card,
-  .ls-stage-card__header, .ls-command-grid, .ls-command-block__body,
-  .ls-item-meta span, .ls-coaching-drawer .ls-coaching-rail, .ls-evidence,
-  .ls-verdict, .ls-repair__script, .ls-candidate__options li, .ls-reference-search,
-  .ls-reference-groups button, .ls-reference-list details, .ls-closeout__metrics article,
-  .ls-mastery-list > article, .ls-closeout__footer, .ls-linear-control,
-  .ls-count-legend > dl, .ls-panel-jumps button, .ls-reading-settings [role="group"]
-) { background: var(--surface); color: var(--ink); border-color: var(--border); }
-html:root[data-theme="dark"] .live-session :is(.ls-note-field textarea, .ls-field textarea,
-  .ls-field input, .ls-library input, .ls-library select, .ls-error-codes button) {
-  background: #0e1729; color: var(--ink); border-color: var(--border);
-}
-html:root[data-theme="dark"] .live-session :is(.ls-livebar, .ls-evidence__header,
-  .ls-closeout__header, .ls-candidate__header, .ls-teach-flow, .ls-proof-rail,
-  .ls-proof-rail li > span, .ls-proof-rail li > strong, .ls-formula-stack, .ls-launch__mark,
-  .ls-workspace-tools[open] > summary) { background: #0e1a33; color: #f2ecde; }
-html:root[data-theme="dark"] .live-session :is(.ls-livebar, .ls-closeout__header) :is(.ls-button--quiet, .ls-icon-button) {
-  color: #f2ecde; background: #1f2d4a; border-color: #56647f;
-}
-html:root[data-theme="dark"] .live-session :is(.ls-launch__session-card, .ls-linear-control__back,
-  .ls-reading-settings, .ls-reading-settings button, .ls-preflight-panel__header,
-  .ls-preflight-panel__actions, .ls-preflight-check__icon, .ls-shortcuts,
-  .ls-shortcuts button, .ls-coaching-rail, .ls-coaching-drawer,
-  .ls-coaching-drawer > summary, .ls-pacing-status__rail > span,
-  .ls-pacing-status--linear .ls-pacing-status__rail > span,
-  .ls-stage-strip__items button, .ls-pacing-panel, .ls-mobile-session-dock > button:first-child) {
-  background: var(--surface-2); color: var(--ink);
-}
-html:root[data-theme="dark"] .live-session :is(.ls-library__header p,
-  .ls-count-legend dd, .ls-rehearsal-entry p, .ls-launch__session-card p,
-  .ls-launch__version small) { color: var(--muted); }
-html:root[data-theme="dark"] .live-session :is(.ls-count-legend > summary,
-  .ls-panel-step, .ls-command-block--explain > header) { color: var(--theme-blue); }
-html:root[data-theme="dark"] .live-session .ls-command-block > header,
-html:root[data-theme="dark"] .live-session .ls-command-block__body .ls-script-ribbon {
-  color: var(--theme-blue); background: #1d2b48;
-}
-html:root[data-theme="dark"] .live-session :is(.ls-command-block__icon, .ls-reference-icon) { background: #2a3a5c; }
-html:root[data-theme="dark"] .live-session .ls-command-block--question > header,
-html:root[data-theme="dark"] .live-session .ls-command-block__body .ls-hints,
-html:root[data-theme="dark"] .live-session :is(.ls-question-options li, .ls-flow-forward) {
-  background: #153430; color: var(--ink);
-}
-html:root[data-theme="dark"] .live-session .ls-command-block--question .ls-panel-step { color: var(--theme-teal); }
-html:root[data-theme="dark"] .live-session .ls-command-block--question .ls-command-block__icon { background: #24514f; }
-html:root[data-theme="dark"] .live-session .ls-command-block--answer > header,
-html:root[data-theme="dark"] .live-session .ls-command-block__body .ls-spoken-answer {
-  background: #322f4b; color: var(--ink);
-}
-html:root[data-theme="dark"] .live-session .ls-command-block--answer .ls-panel-step { color: var(--theme-violet); }
-html:root[data-theme="dark"] .live-session .ls-command-block--answer .ls-command-block__icon { background: #454063; }
-html:root[data-theme="dark"] .live-session .ls-command-block__body :is(.ls-depth-note, .ls-board-cue) { background: var(--surface-2); }
-html:root[data-theme="dark"] .live-session .ls-command-block__body .ls-formula-stack code {
-  background: #0e1729; color: #c9e1ff;
-}
-html:root[data-theme="dark"] .live-session :is(.ls-route-card.is-selected,
-  .ls-button--quiet:not(:disabled):hover, .ls-icon-button:not(:disabled):hover,
-  .ls-search-results__list > button:hover, .ls-complete__sync--saving,
-  .ls-deck-tools[open] > summary, .ls-offline-card button) { background: #26365a; color: var(--theme-blue); }
-html:root[data-theme="dark"] .live-session :is(.ls-route-card em, .ls-button--candidate,
-  .ls-complete__sync, .ls-preflight__grid > label.is-ready, .ls-offline-card.is-ready,
-  .ls-preflight-panel__actions > label.is-ready, .ls-stage-strip__items button.is-complete) {
-  background: var(--green-pale); color: var(--theme-teal);
-}
-html:root[data-theme="dark"] .live-session :is(.ls-repair, .ls-advance-hint,
-  .ls-rehearsal-reset__confirm, .ls-complete__sync--offline, .ls-complete__sync--error,
-  .ls-pacing-panel.is-paused, .ls-pacing-panel.is-calibrating, .ls-error-codes button.is-selected) {
-  background: var(--theme-amber-bg); color: var(--theme-amber);
-}
-html:root[data-theme="dark"] .live-session :is(.ls-rehearsal-reset__confirm > p,
-  .ls-pacing-status--linear.is-paused .ls-pacing-status__rail strong,
-  .ls-pacing-status--linear.is-calibrating .ls-pacing-status__rail strong) { color: var(--theme-amber); }
-html:root[data-theme="dark"] .live-session .ls-pacing-panel {
-  color: var(--ink); background: var(--surface); border-color: var(--border);
-  border-left-color: var(--theme-teal);
-}
-html:root[data-theme="dark"] .live-session .ls-pacing-panel :is(header span, p) {
-  color: var(--muted);
-}
-html:root[data-theme="dark"] .live-session .ls-pacing-panel header strong {
-  color: var(--ink);
-}
-html:root[data-theme="dark"] .live-session .ls-pacing-panel .ls-pacing-status__details small {
-  color: var(--ink); background: #0e1729; border-color: var(--border);
-}
-html:root[data-theme="dark"] .live-session .ls-pacing-panel:is(.is-paused, .is-calibrating) {
-  color: var(--ink); background: #25291f; border-color: #806d48;
-  border-left-color: var(--theme-amber);
-}
-html:root[data-theme="dark"] .live-session :is(.ls-private-setup__alert, .ls-trap-callout, .ls-pacing-panel.is-behind) {
-  background: var(--danger-pale); color: var(--danger);
-}
-html:root[data-theme="dark"] .live-session .ls-pacing-status--linear:not(.is-behind):not(.is-paused):not(.is-calibrating) .ls-pacing-status__rail strong { color: var(--theme-teal); }
-html:root[data-theme="dark"] .live-session .ls-pacing-status--linear.is-behind .ls-pacing-status__rail strong { color: var(--danger); }
-html:root[data-theme="dark"] .ls-rehearsal-banner { color: #dfd0ff; background: #36294b; border-color: #8875aa; }
-html:root[data-theme="dark"] .live-session :is(.ls-deck-console__bar, .ls-pacing-panel__bar) { background: #3a4864; }
-html:root[data-theme="dark"] .live-session :is(.ls-stage-strip__items button.is-current,
-  .ls-panel-jumps button[aria-pressed="true"], .ls-reference-groups button.is-selected) {
-  background: #213a6b; color: #fff; border-color: #dcbb72;
-}
-html:root[data-theme="dark"] .live-session .ls-command-block__body { scrollbar-color: #6a7690 var(--surface); }
-/* Keep active verdicts and the floating evidence rail distinct from neutral cards. */
-html:root[data-theme="dark"] .live-session--running .ls-runner__grid.has-evidence-rail.is-evidence-step .ls-evidence {
-  background: var(--surface); color: var(--ink);
-}
-html:root[data-theme="dark"] .live-session .ls-verdict--correct.is-selected,
-html:root[data-theme="dark"] .live-session .ls-mastery-choice--green.is-selected {
-  background: var(--green-pale); color: var(--theme-teal); border-color: var(--theme-teal);
-}
-html:root[data-theme="dark"] .live-session .ls-verdict--partial.is-selected {
-  background: #322f4b; color: var(--theme-violet); border-color: var(--theme-violet);
-}
-html:root[data-theme="dark"] .live-session .ls-verdict--repair.is-selected,
-html:root[data-theme="dark"] .live-session .ls-mastery-choice--amber.is-selected {
-  background: var(--theme-amber-bg); color: var(--theme-amber); border-color: var(--theme-amber);
-}
-html:root[data-theme="dark"] .live-session .ls-verdict--parked.is-selected,
-html:root[data-theme="dark"] .live-session .ls-mastery-choice--red.is-selected {
-  background: var(--danger-pale); color: var(--danger); border-color: var(--danger);
-}
-html:root[data-theme="dark"] .live-session .ls-button--danger { background: #a52f43; color: #fff; }
-html:root[data-theme="dark"] .live-session .ls-search-results__list em.is-open { background: var(--surface-2); }
-html:root[data-theme="dark"] .live-session :is(.ls-teach-flow > button.is-current > span,
-  .ls-proof-rail li.is-passed > span, .is-ready .ls-checkbox, .is-ready .ls-offline-card__icon) { color: #0a1120; }
-html:root[data-theme="dark"] .live-session :is(.ls-proof-rail li.is-passed > span,
-  .is-ready .ls-checkbox, .is-ready .ls-offline-card__icon) { background: var(--theme-teal); }
 html:root[data-theme="dark"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--focus-ring-halo);
 }
-html:root[data-theme="dark"] .live-session .ls-command-block__body:focus-visible { outline-offset: -3px; }
 @media (forced-colors: active) {
   html:root[data-theme="dark"] :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
     outline-color: Highlight;

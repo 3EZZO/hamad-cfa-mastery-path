@@ -1,5 +1,5 @@
 import { normalizeReadingTopic, READING_CATALOG } from "../../data/readings";
-import type { TeachingSessionEnvelope } from "../liveSession/teachingHost";
+import type { TeachingSessionEnvelope } from "./teachingHost";
 import type { LibraryEntry } from "./libraryModel";
 import { compareMaterialLabels, MATERIAL_TOPICS, type MaterialTopic } from "./materialDetails";
 

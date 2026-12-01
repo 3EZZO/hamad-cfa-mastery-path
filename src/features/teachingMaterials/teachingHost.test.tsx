@@ -1,10 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  attachGuidedClock, parseTeachingEnvelope, reconcileHostClock, teachingRunIdFor,
+  parseTeachingEnvelope, reconcileHostClock, teachingRunIdFor,
   useTeachingHostClock, withHistoryEntry, type TeachingHostClock,
 } from "./teachingHost";
-import type { SessionTimerSnapshot } from "./types";
+import type { SessionTimerSnapshot } from "./sessionClock";
 
 const T0 = Date.parse("2026-10-17T06:00:00Z");
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -40,20 +40,6 @@ describe("host clock reconciliation rule", () => {
   });
 });
 
-describe("attaching guided content to the host clock", () => {
-  it("starts an idle clock exactly like the original guided Start", () => {
-    const result = attachGuidedClock(clock({ status: "idle" }), T0, 120);
-    expect(result).toMatchObject({ status: "running", elapsedBeforeRunMs: 0, durationMs: 120 * MIN, runningSince: iso(T0) });
-  });
-
-  it("keeps PDF teaching time and the paused/running state", () => {
-    const paused = clock({ status: "paused", elapsedBeforeRunMs: 17 * MIN });
-    expect(attachGuidedClock(paused, T0, 120)).toMatchObject({ status: "paused", elapsedBeforeRunMs: 17 * MIN, durationMs: 120 * MIN });
-    const running = clock({ status: "running", runningSince: iso(T0 - MIN), elapsedBeforeRunMs: 4 * MIN });
-    expect(attachGuidedClock(running, T0, 150)).toBe(running);
-  });
-});
-
 describe("teaching envelope", () => {
   const valid = {
     schemaVersion: 1, ownerUid: "tutor", runId: "session-03", sessionNumber: 3, rehearsal: false, status: "paused",
@@ -67,6 +53,19 @@ describe("teaching envelope", () => {
     expect(parseTeachingEnvelope("tutor", "session-03", { ...valid, rehearsal: true })).toBeNull();
     expect(parseTeachingEnvelope("tutor", "session-03", { ...valid, clock: { ...valid.clock, elapsedBeforeRunMs: -1 } })).toBeNull();
   });
+  it("reads legacy Guided envelopes without losing PDF progress", () => {
+    const history = [{ versionId: "v1", firstOpenedAtClient: iso(T0) }];
+    const coverage = [{ versionId: "v1", pages: "1-3", seconds: 20 }];
+    const elapsed = clock({ elapsedBeforeRunMs: 12 * MIN });
+    expect(parseTeachingEnvelope("tutor", "session-03", {
+      ...valid, surface: "guided", guidedRunId: "legacy-run", clock: elapsed,
+      selectedVersionId: "v1", history, coverage,
+    })).toMatchObject({
+      surface: "pdf", guidedRunId: null, clock: elapsed, revision: 2,
+      selectedVersionId: "v1", history, coverage,
+    });
+  });
+
   it("records each PDF once in the private history", () => {
     const once = withHistoryEntry([], "v1", iso(T0));
     expect(withHistoryEntry(once, "v1", iso(T0 + MIN))).toBe(once);
@@ -100,7 +99,7 @@ describe("useTeachingHostClock", () => {
     return null;
   }
 
-  it("is one clock: PDF time survives a later guided attach, and listeners see every change", async () => {
+  it("publishes start, pause, resume and finish without counting paused time", async () => {
     await act(async () => { tree = create(<Harness active />); });
     const seen: string[] = [];
     let unsubscribe = () => {};
@@ -108,15 +107,19 @@ describe("useTeachingHostClock", () => {
     expect(seen).toEqual(["idle"]);
     await act(async () => host.timer.start(150));
     await act(async () => { vi.advanceTimersByTime(10 * MIN); });
-    await act(async () => host.attachGuided(120));
     expect(host.timer.current().status).toBe("running");
     expect(host.timer.elapsedMs).toBeGreaterThanOrEqual(10 * MIN - 1_000);
     await act(async () => host.timer.pause());
     const paused = host.timer.current().elapsedBeforeRunMs;
-    await act(async () => host.attachGuided(150));
+    await act(async () => { vi.advanceTimersByTime(MIN); });
     expect(host.timer.current()).toMatchObject({ status: "paused", elapsedBeforeRunMs: paused });
-    expect(seen).toContain("running");
-    expect(seen.at(-1)).toBe("paused");
+    await act(async () => host.timer.resume());
+    await act(async () => { vi.advanceTimersByTime(MIN); });
+    await act(async () => host.timer.finish());
+    expect(host.timer.current()).toMatchObject({ status: "complete", elapsedBeforeRunMs: paused + MIN });
+    expect(seen.filter((state, index) => state !== seen[index - 1])).toEqual([
+      "idle", "running", "paused", "running", "complete",
+    ]);
     unsubscribe();
   });
 

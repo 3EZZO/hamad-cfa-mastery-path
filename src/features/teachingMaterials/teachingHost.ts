@@ -1,38 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { SessionTimerSnapshot } from "./types";
+import type { SessionTimerSnapshot } from "./sessionClock";
 import {
   elapsedTimerMs, MAX_SESSION_ELAPSED_MS, recoverSessionTimer,
 } from "./sessionClock";
 import { useSessionTimer, type SessionTimerController } from "./useSessionTimer";
-import { sanitizeCoverage, type PageCoverage } from "../teachingMaterials/coverageModel";
+import { sanitizeCoverage, type PageCoverage } from "./coverageModel";
 
-/**
- * Session teaching host: one canonical clock per scheduled session, shared by
- * the Guided Session surface and the Teach-from-PDF surface.
- *
- * Ownership. The host (one per mounted session workspace) owns the only
- * ticking `useSessionTimer`. The guided workspace no longer starts its own
- * clock; it mirrors the host snapshot into its run snapshot once a guided
- * run is attached, so the guided record is a checkpoint of the host clock,
- * never a second authority.
- *
- * Reconciliation rule (adoption of a recorded checkpoint — the guided run's
- * recovered timer, the tutor teaching envelope or the device checkpoint):
- *   1. Recorded time is recovered with `recoverSessionTimer`: only elapsed
- *      time evidenced at capture counts, the result is never running, and the
- *      8-hour bound applies. Absence is never teaching time.
- *   2. Elapsed = max(host elapsed now, recovered elapsed). Checkpoints of the
- *      same clock are never summed, so two copies cannot double-count.
- *   3. A running or paused host keeps its state; an idle host takes the
- *      recovered state (paused, or complete after a guided closeout).
- *   4. A complete host stays complete.
- *
- * Attaching guided content (first Guided start after PDF teaching) keeps the
- * host clock's elapsed time and running/paused state; only an idle clock is
- * started, matching the original guided Start behaviour.
+/** One clock per scheduled PDF session. On recovery, use the larger elapsed
+ * checkpoint without adding time spent away. A running or paused clock keeps
+ * its state, and a recovered clock starts out paused or complete.
  */
-
-export type TeachingSurface = "guided" | "pdf";
 export type TeachingLifecycle = "idle" | "teaching" | "paused" | "finished";
 
 export const MAX_TEACHING_HISTORY = 50;
@@ -52,9 +29,10 @@ export interface TeachingSessionEnvelope {
   rehearsal: false;
   status: TeachingLifecycle;
   clock: SessionTimerSnapshot;
-  surface: TeachingSurface;
+  /** Required by the v1 Firestore write format. */
+  surface: "pdf";
   selectedVersionId: string | null;
-  guidedRunId: string | null;
+  guidedRunId: null;
   history: TeachingHistoryEntry[];
   /** Pages taught and time per PDF; optional in records written before it existed. */
   coverage: PageCoverage[];
@@ -119,9 +97,9 @@ export function parseTeachingEnvelope(ownerUid: string, runId: string, value: un
     rehearsal: false,
     status: record.status as TeachingLifecycle,
     clock,
-    surface: record.surface,
+    surface: "pdf",
     selectedVersionId: typeof record.selectedVersionId === "string" ? record.selectedVersionId : null,
-    guidedRunId: typeof record.guidedRunId === "string" ? record.guidedRunId : null,
+    guidedRunId: null,
     history,
     coverage: sanitizeCoverage(record.coverage),
     revision,
@@ -135,7 +113,7 @@ export function withHistoryEntry(history: TeachingHistoryEntry[], versionId: str
   return [...history, { versionId, firstOpenedAtClient: atIso }].slice(-MAX_TEACHING_HISTORY);
 }
 
-/** See the reconciliation rule above. Pure; `nowMs` is the adoption time. */
+/** `nowMs` is the adoption time. */
 export function reconcileHostClock(
   current: SessionTimerSnapshot,
   nowMs: number,
@@ -159,29 +137,13 @@ export function reconcileHostClock(
   }
 }
 
-/** Duration change on attach; idle clocks start, others keep their state. */
-export function attachGuidedClock(
-  current: SessionTimerSnapshot,
-  nowMs: number,
-  durationMinutes: number,
-): SessionTimerSnapshot {
-  const durationMs = Math.max(1, durationMinutes) * 60_000;
-  if (current.status === "idle") {
-    const at = new Date(nowMs).toISOString();
-    return { status: "running", durationMs, runningSince: at, elapsedBeforeRunMs: 0, updatedAt: at };
-  }
-  return current.durationMs === durationMs ? current : { ...current, durationMs };
-}
-
 export type HostClockListener = (snapshot: SessionTimerSnapshot) => void;
 
 export interface TeachingHostClock {
   timer: SessionTimerController;
   /** Synchronous snapshot listener; called once immediately on subscribe. */
   subscribe: (listener: HostClockListener) => () => void;
-  attachGuided: (durationMinutes: number) => void;
   adopt: (incoming: SessionTimerSnapshot | null | undefined, capturedAt?: string) => void;
-  reset: () => void;
 }
 
 export function useTeachingHostClock({
@@ -200,7 +162,7 @@ export function useTeachingHostClock({
     listenersRef.current.forEach(listener => listener(snapshot));
   }, []);
   const timer = useSessionTimer({ durationMinutes, initialSnapshot, onSnapshotChange: notify });
-  const { status, pause, current, replace, reset: resetTimer } = timer;
+  const { status, pause, current, replace } = timer;
 
   // Switching to another scheduled session pauses this one.
   useEffect(() => {
@@ -213,19 +175,11 @@ export function useTeachingHostClock({
     return () => { listenersRef.current.delete(listener); };
   }, [current]);
 
-  const attachGuided = useCallback((minutes: number) => {
-    const before = current();
-    const next = attachGuidedClock(before, Date.now(), minutes);
-    if (next !== before) replace(next);
-  }, [current, replace]);
-
   const adopt = useCallback((incoming: SessionTimerSnapshot | null | undefined, capturedAt?: string) => {
     const before = current();
     const next = reconcileHostClock(before, Date.now(), incoming, capturedAt, durationMinutes);
     if (next !== before) replace(next);
   }, [current, durationMinutes, replace]);
 
-  const reset = useCallback(() => resetTimer(), [resetTimer]);
-
-  return useMemo(() => ({ timer, subscribe, attachGuided, adopt, reset }), [adopt, attachGuided, reset, subscribe, timer]);
+  return useMemo(() => ({ timer, subscribe, adopt }), [adopt, subscribe, timer]);
 }

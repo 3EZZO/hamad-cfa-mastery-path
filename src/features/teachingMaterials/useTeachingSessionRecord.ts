@@ -3,9 +3,9 @@ import { MaterialServiceError, teachingMaterialService } from "../../lib/cloudTe
 import {
   sanitizeClockSnapshot, teachingRunIdFor, withHistoryEntry,
   type TeachingHistoryEntry, type TeachingHostClock, type TeachingLifecycle,
-  type TeachingSessionEnvelope, type TeachingSurface,
-} from "../liveSession/teachingHost";
-import type { SessionTimerSnapshot } from "../liveSession/types";
+  type TeachingSessionEnvelope,
+} from "./teachingHost";
+import type { SessionTimerSnapshot } from "./sessionClock";
 import { mergeCoverage, sanitizeCoverage, withTaughtPage, withTeachingSeconds, type PageCoverage } from "./coverageModel";
 
 const CLOUD_SAVE_MS = 2_000;
@@ -13,7 +13,6 @@ const CLOUD_CHECKPOINT_MS = 120_000;
 
 interface DeviceCheckpoint {
   clock: SessionTimerSnapshot;
-  surface: TeachingSurface;
   selectedVersionId: string | null;
   history: TeachingHistoryEntry[];
   coverage: PageCoverage[];
@@ -34,7 +33,6 @@ function readCheckpoint(uid: string, runId: string): DeviceCheckpoint | null {
     if (!clock) return null;
     return {
       clock,
-      surface: value.surface === "pdf" ? "pdf" : "guided",
       selectedVersionId: typeof value.selectedVersionId === "string" ? value.selectedVersionId : null,
       history: Array.isArray(value.history) ? value.history.slice(0, 50) : [],
       coverage: sanitizeCoverage(value.coverage),
@@ -48,7 +46,8 @@ function readCheckpoint(uid: string, runId: string): DeviceCheckpoint | null {
 
 function writeCheckpoint(uid: string, runId: string, checkpoint: DeviceCheckpoint) {
   try {
-    localStorage.setItem(checkpointKey(uid, runId), JSON.stringify(checkpoint));
+    // Keep older app builds on the PDF surface when they read this checkpoint.
+    localStorage.setItem(checkpointKey(uid, runId), JSON.stringify({ ...checkpoint, surface: "pdf" }));
   } catch {
     /* Device recovery is best effort; the cloud envelope still records it. */
   }
@@ -63,24 +62,15 @@ function roundedClock(clock: SessionTimerSnapshot): SessionTimerSnapshot {
   return { ...clock, durationMs: Math.round(clock.durationMs), elapsedBeforeRunMs: Math.round(clock.elapsedBeforeRunMs) };
 }
 
-/**
- * The tutor-owned teaching-session envelope for one scheduled session:
- * host-clock recovery checkpoint, visible surface, selected PDF and private
- * teaching history. It is engaged once the tutor teaches from PDF — opens a
- * PDF, runs the clock on the PDF surface or finishes — or a record already
- * exists. Viewing the default PDF surface alone writes nothing, and
- * guided-only sessions behave exactly as before.
- * Rehearsal never writes it. Saves are compare-and-set per session, so a
- * pending save can never land on another session's record.
+/** Saves one private PDF teaching record per scheduled session. Rehearsal
+ * choices stay in memory. Opening the workspace alone creates no record.
  */
 export function useTeachingSessionRecord({
-  tutorUid, sessionNumber, hostClock, surface, guidedRunId, rehearsal,
+  tutorUid, sessionNumber, hostClock, rehearsal,
 }: {
   tutorUid: string;
   sessionNumber: number;
   hostClock: TeachingHostClock;
-  surface: TeachingSurface;
-  guidedRunId: string | null;
   rehearsal: boolean;
 }) {
   const runId = teachingRunIdFor(sessionNumber);
@@ -90,7 +80,7 @@ export function useTeachingSessionRecord({
   const [ready, setReady] = useState(false);
   const [engaged, setEngaged] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
-  const [restoredSurface, setRestoredSurface] = useState<TeachingSurface | null>(null);
+  const [rehearsalVersionId, setRehearsalVersionId] = useState<string | null>();
   const [finished, setFinished] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [coverage, setCoverage] = useState<PageCoverage[]>([]);
@@ -99,14 +89,10 @@ export function useTeachingSessionRecord({
     history: [] as TeachingHistoryEntry[],
     coverage: [] as PageCoverage[],
     selectedVersionId: null as string | null,
-    surface,
-    guidedRunId,
     finished: false,
     engaged: false,
     rehearsal,
   });
-  state.current.surface = surface;
-  state.current.guidedRunId = guidedRunId;
   state.current.rehearsal = rehearsal;
   const saveTimer = useRef<number | null>(null);
   const saving = useRef(false);
@@ -119,7 +105,6 @@ export function useTeachingSessionRecord({
     if (!current.engaged || current.rehearsal) return;
     writeCheckpoint(tutorUid, runId, {
       clock: roundedClock(currentClock()),
-      surface: current.surface,
       selectedVersionId: current.selectedVersionId,
       history: current.history,
       coverage: current.coverage,
@@ -140,8 +125,9 @@ export function useTeachingSessionRecord({
       return {
         schemaVersion: 1, runId, sessionNumber, rehearsal: false,
         status: lifecycleFor(clock, state.current.finished), clock,
-        surface: state.current.surface, selectedVersionId: state.current.selectedVersionId,
-        guidedRunId: state.current.guidedRunId, history: state.current.history,
+        // The deployed v1 rules require both compatibility fields.
+        surface: "pdf", guidedRunId: null, selectedVersionId: state.current.selectedVersionId,
+        history: state.current.history,
         coverage: state.current.coverage,
       };
     };
@@ -221,7 +207,6 @@ export function useTeachingSessionRecord({
         setEngaged(true);
         setSelectedVersionId(source.selectedVersionId);
         setFinished(source.status === "finished");
-        setRestoredSurface(source.surface);
       }
       setReady(true);
     })();
@@ -246,7 +231,7 @@ export function useTeachingSessionRecord({
     if (state.current.rehearsal) return;
     const clock = currentClock();
     if (!state.current.engaged) {
-      if (state.current.surface !== "pdf" || clock.status === "idle") return;
+      if (clock.status === "idle") return;
       engage();
     }
     if (state.current.finished && clock.status === "running") {
@@ -264,19 +249,21 @@ export function useTeachingSessionRecord({
     scheduleSave();
   }), [checkpointNow, currentClock, engage, scheduleSave, subscribe]);
 
-  // Switching to the PDF surface while the session clock is under way.
-  useEffect(() => {
-    if (surface === "pdf" && ready && !rehearsal && currentClock().status !== "idle") engage();
-  }, [currentClock, engage, ready, rehearsal, surface]);
-
   useEffect(() => {
     if (ready && engaged) scheduleSave();
-  }, [engaged, guidedRunId, ready, scheduleSave, surface]);
+  }, [engaged, ready, scheduleSave]);
+
+  useEffect(() => {
+    if (!rehearsal) setRehearsalVersionId(undefined);
+  }, [rehearsal]);
 
   const selectVersion = useCallback((versionId: string | null) => {
+    if (state.current.rehearsal) {
+      setRehearsalVersionId(versionId);
+      return;
+    }
     state.current.selectedVersionId = versionId;
     setSelectedVersionId(versionId);
-    if (state.current.rehearsal) return;
     engage();
     scheduleSave();
   }, [engage, scheduleSave]);
@@ -317,7 +304,9 @@ export function useTeachingSessionRecord({
   }, [currentClock, engage, pauseClock, scheduleSave]);
 
   return {
-    runId, ready, selectedVersionId, selectVersion, recordOpened, finished, finish, restoredSurface, saveError,
+    runId, ready,
+    selectedVersionId: rehearsal && rehearsalVersionId !== undefined ? rehearsalVersionId : selectedVersionId,
+    selectVersion, recordOpened, finished, finish, saveError,
     coverage, markPageTaught, addTeachingSeconds,
   };
 }

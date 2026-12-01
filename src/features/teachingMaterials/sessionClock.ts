@@ -1,7 +1,12 @@
-import type { LiveSessionRunSnapshot, SessionTimerSnapshot } from "./types";
+export interface SessionTimerSnapshot {
+  status: "idle" | "running" | "paused" | "complete";
+  durationMs: number;
+  runningSince: string | null;
+  elapsedBeforeRunMs: number;
+  updatedAt: string;
+}
 
-// Matches the private live-run contract. Time outside Session Mode is not
-// teaching time and must never be added when a saved run is reopened/replayed.
+// Time outside Session Mode is excluded from recovered teaching time.
 export const MAX_SESSION_ELAPSED_MS = 8 * 60 * 60 * 1_000;
 export const CLOCK_SUSPENSION_GAP_MS = 15_000;
 export const CLOCK_CHECKPOINT_MS = 30_000;
@@ -26,16 +31,12 @@ export function elapsedTimerMs(timer: SessionTimerSnapshot, atMs: number): numbe
 }
 
 /** Recover only time evidenced at capture, never the wall clock at replay. */
-export function recordedSessionElapsedMs(
-  snapshot: Pick<LiveSessionRunSnapshot, "timer" | "updatedAt">,
-): number {
-  const timer = snapshot.timer;
-  if (!timer) return 0;
+export function recordedSessionElapsedMs(timer: SessionTimerSnapshot, capturedAt?: string): number {
   const base = Number.isFinite(timer.elapsedBeforeRunMs)
     && timer.elapsedBeforeRunMs >= 0
     && timer.elapsedBeforeRunMs <= MAX_SESSION_ELAPSED_MS
     ? timer.elapsedBeforeRunMs : 0;
-  const captured = validMs(snapshot.updatedAt) ?? validMs(timer.updatedAt);
+  const captured = validMs(capturedAt) ?? validMs(timer.updatedAt);
   const start = validMs(timer.runningSince);
   const delta = timer.status === "running" && captured !== null && start !== null
     ? Math.max(0, captured - start) : 0;
@@ -61,9 +62,7 @@ export function recoverSessionTimer(
       : timer.status === "idle" ? "idle" : "paused",
     durationMs,
     runningSince: null,
-    elapsedBeforeRunMs: recordedSessionElapsedMs({
-      timer, updatedAt: capturedAt ?? timer.updatedAt,
-    }),
+    elapsedBeforeRunMs: recordedSessionElapsedMs(timer, capturedAt),
     updatedAt: new Date(nowMs).toISOString(),
   };
 }
@@ -78,22 +77,6 @@ export function pauseSessionTimer(
     elapsedBeforeRunMs: elapsedTimerMs(timer, atMs),
     updatedAt: new Date(atMs).toISOString(),
   };
-}
-
-export function recoverLiveSessionClock(
-  snapshot: LiveSessionRunSnapshot | null,
-  durationMinutes: number,
-  cloudSnapshot: LiveSessionRunSnapshot | null = null,
-): LiveSessionRunSnapshot | null {
-  if (!snapshot) return null;
-  const timer = recoverSessionTimer(snapshot.timer, durationMinutes, snapshot.updatedAt);
-  // A valid cloud checkpoint is the floor if an old browser already wrote an
-  // inflated local clock. Nothing else in the newer device draft is replaced.
-  timer.elapsedBeforeRunMs = Math.max(
-    timer.elapsedBeforeRunMs,
-    cloudSnapshot ? recordedSessionElapsedMs(cloudSnapshot) : 0,
-  );
-  return { ...snapshot, timer };
 }
 
 /** A sleeping laptop must stop at the last observed tick, not after waking. */

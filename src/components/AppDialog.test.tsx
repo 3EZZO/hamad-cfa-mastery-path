@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { AppDialogProvider, useAppDialog } from "./AppDialog";
 
-vi.mock("../features/liveSession/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
+vi.mock("../hooks/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
 let tree: ReactTestRenderer;
 let api: ReturnType<typeof useAppDialog>;
 function Consumer({ scope = "one" }: { scope?: string }) { api = useAppDialog(scope); return null; }

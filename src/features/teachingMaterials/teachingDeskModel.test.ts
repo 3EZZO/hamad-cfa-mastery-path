@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TeachingSessionEnvelope } from "../liveSession/teachingHost";
+import type { TeachingSessionEnvelope } from "./teachingHost";
 import type { LibraryEntry } from "./libraryModel";
 import type { MaterialTopic } from "./materialDetails";
 import { resumeEntry, resumePageFor, sessionModules, sessionTopics, taughtEarlier, upNext } from "./teachingDeskModel";
