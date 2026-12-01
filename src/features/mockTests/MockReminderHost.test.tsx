@@ -10,7 +10,7 @@ const cloud = vi.hoisted(() => ({
   busy: null as null | "mock" | "practice" | "session",
 }));
 
-vi.mock("../liveSession/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
+vi.mock("../../hooks/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
 vi.mock("../../lib/cloudMockReminders", () => ({
   subscribeToMyMockReminders: (_uid: string, onChange: (reminders: MockReminder[]) => void) => {
     cloud.listener = onChange;

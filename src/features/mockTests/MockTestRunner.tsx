@@ -16,7 +16,7 @@ import {
   type MockIncidentType,
   type MockQuestion,
 } from "../../lib/mockTestContent";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { BA2Plus, type KeystrokeLog } from "../practice/BA2Plus";
 import { FloatingCalculator } from "../practice/FloatingCalculator";
 import { MockTimer } from "./MockTimer";

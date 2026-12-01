@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, X } from "lucide-react";
-import { useDialogFocus } from "../features/liveSession/useDialogFocus";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 type Owner = { active: boolean };
 type Request = { owner: Owner; message: string; initial?: string; kind: "confirm" | "prompt"; resolve: (value: string | null) => void };

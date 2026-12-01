@@ -26,7 +26,8 @@ import { TUTOR_SECTIONS, parseTutorSection, type TutorSection } from "./lib/tuto
 import type { PaletteCommand } from "./lib/commandPalette";
 import { AppDialogProvider, useAppDialog } from "./components/AppDialog";
 import { SyncRecoveryNotice } from "./components/SyncRecoveryNotice";
-import { useDialogFocus } from "./features/liveSession/useDialogFocus";
+import { useDialogFocus } from "./hooks/useDialogFocus";
+import { cleanupRetiredGuidedStorage } from "./lib/retiredGuidedStorage";
 import { MaterialsTodayCard, MockReminderHost, ModuleMockTests, PaymentsHub, PracticeCoach, ReceiptVerificationScreen, StudentSessionMaterials, TutorSessionWorkspace, warmUpPracticeView, warmUpTutorViews } from "./lazyViews";
 import { ViewSkeleton } from "./components/ViewSkeleton";
 import type { CalendarExportPreferences } from "./lib/calendarExport";
@@ -202,6 +203,10 @@ function App() {
   const dialog = useAppDialog(`${user?.uid ?? "signed-out"}:${role}:${activeTab}`);
   const { theme, toggle: toggleTheme } = useTheme();
   const isLiveShell = activeTab === "live" && capabilities.canUseLiveSession;
+  const signedInTutor = Boolean(user && capabilities.canUseLiveSession);
+  useEffect(() => {
+    if (signedInTutor) void cleanupRetiredGuidedStorage();
+  }, [signedInTutor]);
   // A module mock test covers the whole app; its shortcuts must not reach the shell.
   const mockTestRunning = useShellBusy() === "mock";
   // Session Mode is the classroom: an app update must never reload it.
@@ -719,7 +724,6 @@ function App() {
               userUid={user.uid}
               tracker={tracker}
               updateTracker={updateTracker}
-              updatePrivateTutorNotes={updatePrivateTutorNotes}
               notify={notify}
               onExit={() => navigate("dashboard")}
             />

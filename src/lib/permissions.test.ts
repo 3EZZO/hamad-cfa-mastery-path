@@ -23,7 +23,6 @@ describe("Hamad CFA Mastery role capabilities", () => {
       canImportData: false,
       canResetTracker: false,
       canUseLiveSession: false,
-      canManageTutorPlaybooks: false,
     });
   });
 

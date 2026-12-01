@@ -93,22 +93,27 @@ describe("shared tracker and Session Mode theme", () => {
       expect(readFileSync(new URL(file, import.meta.url), "utf8")).toContain("<ThemeToggle />");
     }
     const css = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
-    for (const selector of [".ls-library-backdrop", ".calendar-dialog", ".sync-recovery-notice", ".ls-rehearsal-banner", ".ls-command-block--answer", ".ls-command-block--question", ".ls-pacing-panel .ls-pacing-status__details small", ".timeline-week", ".timeline-body", ".evidence-contract", ".reading-coverage"]) expect(css).toContain(selector);
+    for (const selector of [".calendar-dialog", ".sync-recovery-notice", ".timeline-week", ".timeline-body", ".evidence-contract", ".reading-coverage"]) expect(css).toContain(selector);
     expect(css).toContain('html:root[data-theme="dark"] .timeline-week');
     expect(css).toContain('html:root[data-theme="dark"] .timeline-body');
+    const pdf = readFileSync(new URL("../features/teachingMaterials/teachingMaterials.css", import.meta.url), "utf8");
+    expect(pdf).toMatch(/\.tm-dialog\s*\{[^}]*background:\s*var\(--surface/);
+    expect(pdf).toMatch(/\.tm-rehearsal-banner\s*\{[^}]*background:\s*var\(--[^)]+\)/);
+    expect(pdf).toMatch(/\.ls-session-switcher\s*\{[^}]*background:\s*var\(--surface\)/);
     expect(css).not.toMatch(/filter:\s*(invert|brightness)/);
   });
   it("routes the global focus rings through one token pair per theme", () => {
     // Source contract only: the rendered ring still needs a browser check.
     const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
     const theme = readFileSync(new URL("../theme.css", import.meta.url), "utf8");
-    const session = readFileSync(new URL("../features/liveSession/liveSession.css", import.meta.url), "utf8");
+    const session = readFileSync(new URL("../features/teachingMaterials/teachingMaterials.css", import.meta.url), "utf8");
     expect(styles).toMatch(/:root\s*\{[^}]*--focus-ring:\s*#24427f;[^}]*--focus-ring-halo:\s*#fff;/);
     expect(theme).toMatch(/html:root\[data-theme="dark"\]\s*\{[^}]*--focus-ring:\s*#e2c27a;[^}]*--focus-ring-halo:\s*#0a1120;/);
     const globalRing = /:is\((?:a, button|button, a), input, select, textarea, summary, \[tabindex\]\):focus-visible\s*\{\s*outline: 3px solid var\(--focus-ring\); outline-offset: 2px; box-shadow: 0 0 0 2px var\(--focus-ring-halo\);/;
     expect(styles).toMatch(globalRing);
     expect(theme).toMatch(globalRing);
-    expect(session).toMatch(globalRing);
+    expect(session).toMatch(/\.ls-session-switcher button:focus-visible\s*\{\s*outline: 3px solid var\(--focus-ring\)/);
+    expect(session).toMatch(/\.tm-viewport[^)]*\):focus-visible\s*\{\s*outline: 3px solid var\(--focus-ring,/);
   });
   it("keeps authored light and dark text and focus pairs above WCAG contrast thresholds", () => {
     const luminance = (hex: string) => {

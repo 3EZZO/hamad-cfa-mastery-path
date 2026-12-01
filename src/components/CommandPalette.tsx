@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useDialogFocus } from "../features/liveSession/useDialogFocus";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { filterCommands, type PaletteCommand } from "../lib/commandPalette";
 
 interface CommandPaletteProps {

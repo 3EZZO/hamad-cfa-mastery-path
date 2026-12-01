@@ -1,6 +1,6 @@
 import { CalendarPlus, Clock3, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { useDialogFocus } from "../features/liveSession/useDialogFocus";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import {
   loadCalendarExportPreferences,
   saveCalendarExportPreferences,

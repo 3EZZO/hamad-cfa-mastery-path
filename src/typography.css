@@ -17,7 +17,7 @@ body {
    each screen's main title: page headings, Today, sign-in, the Module Tests
    hub and the Session launch. Fluid roles use rem bounds so browser text
    scaling remains effective. */
-:root :is(.page-heading h1, .today-focus-copy h1, .access-card h1, .mock-hub__hero h2, .ls-launch__header h1) {
+:root :is(.page-heading h1, .today-focus-copy h1, .access-card h1, .mock-hub__hero h2) {
   font-family: var(--font-editorial);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-title);

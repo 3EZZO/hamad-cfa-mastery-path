@@ -12,8 +12,7 @@ const SHEETS = [
   "./typography.css",
   "./typographyTokens.css",
   "./features/mockTests/moduleMock.css",
-  "./features/liveSession/liveSession.css",
-  "./features/liveSession/sessionPilot.css",
+  "./features/teachingMaterials/teachingMaterials.css",
   "./features/practice/practiceCoach.css",
   "./features/practice/ba2plus.css",
   "./features/payments/payments.css",
@@ -21,7 +20,7 @@ const SHEETS = [
 ] as const;
 
 /** Set from inline `style` in a component, never from a stylesheet. */
-const SET_FROM_JS = new Set(["--slider-fill", "--readiness", "--mock-score"]);
+const SET_FROM_JS = new Set(["--slider-fill", "--readiness", "--mock-score", "--total-scale-factor"]);
 
 const sources = Object.fromEntries(
   SHEETS.map(sheet => [sheet, readFileSync(new URL(sheet, import.meta.url), "utf8")]),
@@ -106,11 +105,11 @@ describe("theme tokens", () => {
     for (const sheet of SHEETS) {
       expect(sources[sheet], sheet).not.toMatch(/"IBM Plex Sans"|"Montserrat"/);
     }
-    expect(sources["./styles.css"]).toContain(":where(h1, h2):where(:not(.practice-question h2, #ls-candidate-title))");
+    expect(sources["./styles.css"]).toContain(":where(h1, h2):where(:not(.practice-question h2))");
     const css = stripComments(sources["./typography.css"]);
     // The editorial serif is applied only to the page and Today titles.
     const editorial = [...css.matchAll(/([^{}]+)\{[^}]*font-family: var\(--font-editorial\)/g)].map(match => match[1]!.trim());
-    expect(editorial).toEqual([":root :is(.page-heading h1, .today-focus-copy h1, .access-card h1, .mock-hub__hero h2, .ls-launch__header h1)"]);
+    expect(editorial).toEqual([":root :is(.page-heading h1, .today-focus-copy h1, .access-card h1, .mock-hub__hero h2)"]);
     // Titles keep their source case; nothing in the role sheet uppercases text.
     expect(css).not.toMatch(/text-transform:\s*uppercase/);
     expect(css).toMatch(/:root :is\(\.page-heading h1, \.today-focus-copy h1, [^)]*\) \{[^}]*text-transform: none/);
@@ -122,9 +121,9 @@ describe("theme tokens", () => {
       Array.from(stripComments(sources["./styles.css"]).matchAll(/:root\s*\{([^}]*)\}/g))
         .flatMap(block => Array.from(block[1]!.matchAll(/(--[\w-]+)\s*:/g), match => match[1]!)),
     );
-    // Session Mode, chart and glass tokens are dark-only by design; the rest
+    // Chart and glass tokens are dark-only by design; the rest
     // must exist in light so the theme toggle never leaves a value undefined.
-    const darkOnlyByDesign = /^--(ls-|theme-|chart-|surface-blur|surface-(base|raised|floating|overlay|modal)-)/;
+    const darkOnlyByDesign = /^--(theme-|chart-|surface-blur|surface-(base|raised|floating|overlay|modal)-)/;
     const orphaned = Array.from(darkRootNames(sources["./theme.css"]))
       .filter(name => !lightRoot.has(name) && !darkOnlyByDesign.test(name));
     expect(orphaned).toEqual([]);

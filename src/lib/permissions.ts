@@ -16,7 +16,6 @@ export interface ProjectCapabilities {
   canImportData: boolean;
   canResetTracker: boolean;
   canUseLiveSession: boolean;
-  canManageTutorPlaybooks: boolean;
 }
 
 const NO_CAPABILITIES: ProjectCapabilities = {
@@ -35,7 +34,6 @@ const NO_CAPABILITIES: ProjectCapabilities = {
   canImportData: false,
   canResetTracker: false,
   canUseLiveSession: false,
-  canManageTutorPlaybooks: false,
 };
 
 const STUDENT_CAPABILITIES: ProjectCapabilities = {
@@ -65,7 +63,6 @@ const TUTOR_CAPABILITIES: ProjectCapabilities = {
   canImportData: true,
   canResetTracker: true,
   canUseLiveSession: true,
-  canManageTutorPlaybooks: true,
 };
 
 export function capabilitiesForRole(

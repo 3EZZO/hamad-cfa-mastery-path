@@ -20,7 +20,7 @@ import {
 import { createTeachingMaterialService, materialRefs, publishMaterialVersion, type TeachingMaterialService } from "../../lib/cloudTeachingMaterials";
 import { syntheticPdf } from "../../testFixtures/syntheticPdf";
 import { MATERIAL_CHUNK_BYTES, MAX_MATERIAL_BYTES, splitIntoChunks, receiptCountsAsOpened, type TeachingMaterialVersion } from "./materialTypes";
-import { teachingRunIdFor } from "../liveSession/teachingHost";
+import { teachingRunIdFor } from "./teachingHost";
 import type { LabeledMaterialGrant } from "./materialDetails";
 import { buildLibraryEntries } from "./libraryModel";
 
@@ -453,6 +453,27 @@ describe("teaching materials: private tutor records and independent reader state
     await expectDenied(setDoc(materialRefs.teachingRun(tutor.firestore, tutor.uid, teachingRunIdFor(4)), {
       ...envelope, runId: teachingRunIdFor(4), sessionNumber: 4, rehearsal: true, revision: 1,
     }));
+  });
+
+  it("restores legacy Guided teaching state and writes it back as PDF under the existing rules", async () => {
+    const legacyRunId = teachingRunIdFor(6);
+    const reference = materialRefs.teachingRun(tutor.firestore, tutor.uid, legacyRunId);
+    const capturedAt = new Date().toISOString();
+    const clock = { status: "paused", durationMs: 9_000_000, elapsedBeforeRunMs: 120_000, runningSince: null, updatedAt: capturedAt };
+    const coverage = [{ versionId: versionA.versionId, pages: "1-2", seconds: 95 }];
+    const history = [{ versionId: versionA.versionId, firstOpenedAtClient: capturedAt }];
+    await setDoc(reference, {
+      schemaVersion: 1, ownerUid: tutor.uid, runId: legacyRunId, sessionNumber: 6, rehearsal: false,
+      status: "paused", clock, surface: "guided", guidedRunId: "legacy-guided-run",
+      selectedVersionId: versionA.versionId, history, coverage, revision: 1, updatedAtClient: capturedAt,
+    });
+
+    const restored = await tutor.service.loadTeachingEnvelope(legacyRunId);
+    expect(restored).toMatchObject({ surface: "pdf", guidedRunId: null, clock, history, coverage, revision: 1 });
+    await tutor.service.saveTeachingEnvelope(restored!, 1);
+    expect((await getDocFromServer(reference)).data()).toMatchObject({
+      surface: "pdf", guidedRunId: null, clock, selectedVersionId: versionA.versionId, history, coverage, revision: 2,
+    });
   });
 
   it("accepts records without coverage and bounds the coverage list", async () => {

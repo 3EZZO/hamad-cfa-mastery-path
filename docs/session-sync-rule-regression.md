@@ -1,5 +1,7 @@
 # Session Mode save regression — 10 September 2026
 
+Historical record for Guided Session. The test command below applies to the revision before its removal.
+
 ## Cause and fix
 
 The live `cloud.firestore` release matched this repository. An active tutor

@@ -70,7 +70,7 @@ import type {
 import type { ProjectRole } from "../../lib/permissions";
 import type { ErrorEntry } from "../../types";
 import { buildPracticeMistake } from "../../lib/practiceMistakeBridge";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { buildFormulaSheet, countFormulae } from "../../lib/formulaSheet";
 import { FormulaSheet } from "./FormulaSheet";
 import { buildExamReport, examRemainingMs, formatClock } from "../../lib/examDrill";

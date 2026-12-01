@@ -11,7 +11,7 @@ import {
   type MockReminder,
 } from "../../lib/mockReminders";
 import { useShellBusy } from "../../lib/shellBusy";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import "./moduleMock.css";
 
 interface ModuleProgress {

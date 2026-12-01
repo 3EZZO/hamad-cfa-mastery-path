@@ -12,7 +12,6 @@
     "build": "npm run build:pages",
     "build:pages": "npm run typecheck && vite build --config vite.pages.config.mjs && node scripts/finalize-pages-build.mjs && node scripts/verify-private-tutor-content.mjs dist-pages",
     "firestore:rules:deploy": "node scripts/deploy-firestore-rules.mjs",
-    "firestore:rules:test": "node scripts/test-firestore-live-rules.mjs",
     "test:materials:emulator": "node scripts/test-teaching-materials-emulator.mjs",
     "materials:inventory": "node scripts/inventory-teaching-pdfs.mjs",
     "preview": "npm run preview:pages",

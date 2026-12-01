@@ -1,6 +1,6 @@
 import { RefreshCw, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { useDialogFocus } from "../liveSession/useDialogFocus";
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { MATERIAL_TOPICS, type MaterialLabels, type MaterialTopic } from "./materialDetails";
 import { normalizeMaterialTitle } from "./materialTypes";
 

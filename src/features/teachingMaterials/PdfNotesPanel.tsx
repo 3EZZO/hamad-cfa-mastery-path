@@ -1,7 +1,7 @@
 import { LockKeyhole, Pin, PinOff, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { TeachingMaterialService } from "../../lib/cloudTeachingMaterials";
-import { teachingRunIdFor } from "../liveSession/teachingHost";
+import { teachingRunIdFor } from "./teachingHost";
 import {
   keyPageLabel, MAX_KEY_LABEL_CHARS, MAX_PAGE_NOTE_CHARS, noteForPage, withKeyPage, withoutKeyPage, withPageNote,
   type PdfNotes,

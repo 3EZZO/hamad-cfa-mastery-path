@@ -5,7 +5,7 @@ import { QuickCheck } from "./QuickCheck";
 import { quickCheckPool } from "./quickCheckModel";
 import type { PracticeQuestion } from "../../lib/practiceContent";
 
-vi.mock("../liveSession/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
+vi.mock("../../hooks/useDialogFocus", () => ({ useDialogFocus: vi.fn() }));
 let tree: ReactTestRenderer;
 const question: PracticeQuestion = {
   id: "portfolio", moduleId: "m008-portfolio", conceptId: "portfolio-return", type: "calculation", difficulty: 3,
