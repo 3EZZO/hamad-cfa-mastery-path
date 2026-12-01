@@ -32,52 +32,17 @@ describe("private tutor Firestore rule boundary", () => {
     expect(rules).toContain("sessionCompletionReviews.size() <= 64");
     expect(rules).toContain("studentPreservesTutorControlledState()");
   });
-  it("protects playbook manifests and immutable chunks with the tutor role", () => {
-    const playbooks = blockBetween(
-      "match /programs/project-202/tutorPlaybooks/{playbookId}",
-      "match /programs/project-202/tutorRuns/{runId}"
+  it("retires legacy Guided Session collections to the final deny-all rule", () => {
+    expect(rules).not.toContain("match /programs/project-202/tutorPlaybooks/");
+    expect(rules).not.toContain("match /programs/project-202/tutorRuns/");
+    expect(rules).not.toContain("function validTutorPlaybook");
+    expect(rules).not.toContain("function validTutorLiveRun");
+    const privateNotes = blockBetween(
+      "match /programs/project-202/tutorPrivate/notes",
+      "function validPublicReceiptVerification(token)"
     );
-
-    expect(playbooks).toContain("allow get: if activeProject202Role('tutor')");
-    expect(playbooks).toContain("allow list: if false");
-    expect(playbooks).toContain("validTutorPlaybookManifestUpdate()");
-    expect(playbooks).toContain("allow update, delete: if false");
-    expect(playbooks).not.toContain("activeProject202Role('student')");
-  });
-
-  it("allows only tutor live-run access and enforces one meaningful appended event", () => {
-    const runs = blockBetween(
-      "match /programs/project-202/tutorRuns/{runId}",
-      // Ends before the teaching-materials section, which deliberately lets
-      // a student read their own grants (tested by the emulator suite).
-      "// Teaching materials (PDF teaching and selective student sharing)."
-    );
-
-    expect(runs).toContain("allow get: if activeProject202Role('tutor')");
-    expect(runs).toContain("allow list: if false");
-    expect(runs).toContain("validTutorLiveRunLatestEvent()");
-    expect(runs).toContain("allow delete: if activeProject202Role('tutor')");
-    expect(runs).not.toContain("activeProject202Role('student')");
-    expect(rules).toContain(
-      "data.events.size() == previous.events.size() + 1"
-    );
-    expect(rules).toContain("event.type != 'start'");
-    expect(rules).toContain("event.result != 'repair'");
-    expect(rules).toContain("previous.status in ['running', 'paused']");
-    expect(rules).toContain(
-      "data.status == previous.status"
-    );
-    expect(rules).not.toContain("!(event.result in ['partial', 'repair'])");
-  });
-
-  it("caches live-run maps instead of exhausting the rule expression budget", () => {
-    const liveValidation = blockBetween("function validTutorLiveRun(runId)", "match /programs/project-202/tutorPrivate/notes");
-    // Each function binds the map once. The Rules API regression suite verifies
-    // actual saves; this guard prevents reintroducing repeated long paths.
-    expect(liveValidation).not.toMatch(/request\.resource\.data\./);
-    expect(liveValidation).not.toMatch(/(?<!request\.)resource\.data\./);
-    expect(liveValidation).toContain("let fields = event.keys();");
-    expect(liveValidation).toContain("fields.hasAll(['stageId', 'cardId', 'result', 'confidence', 'errorCodes'])");
+    expect(privateNotes).toContain("allow get: if activeProject202Role('tutor')");
+    expect(privateNotes).not.toContain("activeProject202Role('student')");
   });
 
   it("keeps a final deny-all rule for anonymous and unrecognized paths", () => {

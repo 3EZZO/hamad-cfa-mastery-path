@@ -687,4 +687,17 @@ describe("teaching materials: editable details and topic boundaries", () => {
     await expect(tutor.service.saveDetails(version.versionId, { ...labels, title: " " }, 2)).rejects.toMatchObject({ code: "invalid-material" });
     await expect(tutor.service.saveDetails(version.versionId, { ...labels, readingNumber: 100 }, 2)).rejects.toMatchObject({ code: "invalid-material" });
   });
+
+  it("denies all client reads and writes to retired Guided Session collections", async () => {
+    for (const who of [tutor, student, outsider]) {
+      const playbook = doc(who.firestore, "programs/project-202/tutorPlaybooks/session-01");
+      const chunk = doc(who.firestore, "programs/project-202/tutorPlaybooks/session-01/chunks/c1");
+      const run = doc(who.firestore, "programs/project-202/tutorRuns/run-01");
+      for (const ref of [playbook, chunk, run]) {
+        await expectDenied(getDocFromServer(ref));
+        await expectDenied(setDoc(ref, { schemaVersion: 1, id: ref.id }));
+        await expectDenied(deleteDoc(ref));
+      }
+    }
+  });
 });
