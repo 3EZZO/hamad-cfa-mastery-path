@@ -37,6 +37,18 @@ describe("teaching material identifiers", () => {
       .toEqual({ readingNumber: 9, title: "Parametric and Non-Parametric Tests of Independence" });
     expect(proposeMaterialLabel("Formula Sheet.pdf")).toEqual({ readingNumber: null, title: "Formula Sheet" });
   });
+
+  it.each([
+    [30, "i", "I"],
+    [31, "ii", "II"],
+    [32, "iii", "III"],
+  ])("keeps Roman numerals uppercase in labels for reading %i", (readingNumber, slug, numeral) => {
+    const filename = "hamad-cfa-financial-statement-analysis-reading-"
+      + readingNumber + "-analyzing-statements-of-cash-flows-" + slug + ".pdf";
+    expect(proposeMaterialLabel(filename)).toEqual({
+      readingNumber, title: "Analyzing Statements of Cash Flows " + numeral,
+    });
+  });
 });
 
 describe("PDF file validation", () => {

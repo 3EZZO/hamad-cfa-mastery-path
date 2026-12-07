@@ -170,6 +170,7 @@ export function joinChunks(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffe
   return out;
 }
 
+const ROMAN_NUMERALS = new Set(["i", "ii", "iii"]);
 const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to"]);
 
 /** Labels proposed from a file name; the tutor confirms them before upload. */
@@ -185,11 +186,11 @@ export function proposeMaterialLabel(fileName: string): { readingNumber: number 
     } else joined.push(words[index]);
   }
   const title = joined
-    .map((word, index) =>
-      index > 0 && SMALL_WORDS.has(word)
-        ? word
-        : word.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join("-"),
-    )
+    .map((word, index) => {
+      if (ROMAN_NUMERALS.has(word)) return word.toUpperCase();
+      if (index > 0 && SMALL_WORDS.has(word)) return word;
+      return word.split("-").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join("-");
+    })
     .join(" ");
   const reading = match ? Number(match[1]) : null;
   return { readingNumber: reading !== null && reading >= 1 && reading <= 99 ? reading : null, title: title || "Untitled material" };

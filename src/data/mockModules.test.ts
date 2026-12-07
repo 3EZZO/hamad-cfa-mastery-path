@@ -21,14 +21,14 @@ describe("MOCK_MODULES", () => {
   });
 
   it("lists topics in curriculum order, each module once", () => {
-    expect(MOCK_TOPICS).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
+    expect(MOCK_TOPICS).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis"]);
     expect(MOCK_TOPICS.flatMap(topic => mockModulesInTopic(topic))).toEqual([...MOCK_MODULES]);
   });
 
   it("uses unique ids that the mock test upload accepts", () => {
     const ids = MOCK_MODULES.map(module => module.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const prefixes = { "Quantitative Methods": "m", Economics: "e", "Corporate Issuers": "ci" };
+    const prefixes = { "Quantitative Methods": "m", Economics: "e", "Corporate Issuers": "ci", "Financial Statement Analysis": "fsa" };
     for (const module of MOCK_MODULES) {
       const prefix = prefixes[module.topic];
       expect(module.id).toMatch(new RegExp(`^${prefix}\\d{2}-[a-z0-9-]+$`));
@@ -65,6 +65,31 @@ describe("MOCK_MODULES", () => {
       "ci06-capital-structure",
       "ci07-business-models",
     ]);
+  });
+
+  it("registers the twelve permanent FSA tests and their curriculum mappings", () => {
+    const modules = mockModulesInTopic("Financial Statement Analysis");
+    expect(modules.map(module => module.id)).toEqual([
+      "fsa01-intro-financial-statement-analysis",
+      "fsa02-analyzing-income-statements",
+      "fsa03-analyzing-balance-sheets",
+      "fsa04-analyzing-cash-flows-i",
+      "fsa05-analyzing-cash-flows-ii",
+      "fsa06-analysis-of-inventories",
+      "fsa07-analysis-of-long-term-assets",
+      "fsa08-long-term-liabilities-and-equity",
+      "fsa09-analysis-of-income-taxes",
+      "fsa10-financial-reporting-quality",
+      "fsa11-financial-analysis-techniques",
+      "fsa12-financial-statement-modeling",
+    ]);
+    const readings = READING_CATALOG.readings.filter(reading => reading.topic === "Financial Statement Analysis");
+    expect(modules.map(({ catalogIds, title }) => ({ catalogIds, title }))).toEqual(
+      readings.map(({ id, title }) => ({ catalogIds: [id], title })),
+    );
+    expect(mockModuleLabel(modules[0]!)).toBe("FSA · Module 1");
+    expect(mockModuleCode(modules[0]!)).toBe("FSA1");
+    expect(mockModuleCode(modules[11]!)).toBe("FSA12");
   });
 
   it("finds a module by id", () => {
