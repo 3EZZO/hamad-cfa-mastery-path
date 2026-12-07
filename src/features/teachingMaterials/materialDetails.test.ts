@@ -35,6 +35,24 @@ describe("PDF details and subject organization", () => {
       .toEqual([["Quantitative Methods", 1], ["Economics", 1]]);
   });
 
+  it("orders Corporate Issuers ahead of Financial Statement Analysis to match the 2027 study plan", () => {
+    const grouped = groupMaterialsByTopic(
+      [
+        { topic: "Financial Statement Analysis" as const, id: "fsa" },
+        { topic: "Corporate Issuers" as const, id: "ci" },
+        { topic: "Economics" as const, id: "ec" },
+        { topic: "Quantitative Methods" as const, id: "qm" },
+      ],
+      item => item.topic,
+    );
+    expect(grouped.map(group => group.topic)).toEqual([
+      "Quantitative Methods",
+      "Economics",
+      "Corporate Issuers",
+      "Financial Statement Analysis",
+    ]);
+  });
+
   it("overrides student labels while retaining access revision and content checks", () => {
     const grant = { versionId: "r01-mistake", title: "Original", readingNumber: 1, shareRevision: 3,
       sha256: "same", pageCount: 12, status: "active" } as MaterialGrant;

@@ -1,7 +1,7 @@
 import { normalizeMaterialTitle, normalizeReadingNumber, type MaterialGrant } from "./materialTypes";
 
 export const MATERIAL_TOPICS = [
-  "Quantitative Methods", "Economics", "Financial Statement Analysis", "Corporate Issuers",
+  "Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis",
   "Equity Investments", "Fixed Income", "Derivatives", "Alternative Investments",
   "Portfolio Management", "Ethical and Professional Standards", "Supplementary",
 ] as const;
