@@ -5,7 +5,7 @@
  * once a test has been published. Numbers restart at 1 in each topic, so a
  * module is only unambiguous together with its topic (see mockModuleLabel).
  */
-export type MockTopic = "Quantitative Methods" | "Economics" | "Corporate Issuers";
+export type MockTopic = "Quantitative Methods" | "Economics" | "Corporate Issuers" | "Financial Statement Analysis";
 
 export interface MockModule {
   id: string;
@@ -23,11 +23,12 @@ export interface MockModule {
 }
 
 /** Topics in curriculum order, which is also the display order. */
-export const MOCK_TOPICS: readonly MockTopic[] = ["Quantitative Methods", "Economics", "Corporate Issuers"];
+export const MOCK_TOPICS: readonly MockTopic[] = ["Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis"];
 
 const QM: MockTopic = "Quantitative Methods";
 const EC: MockTopic = "Economics";
 const CI: MockTopic = "Corporate Issuers";
+const FSA: MockTopic = "Financial Statement Analysis";
 const m = (number: number) => `cfa-2027-outline-m${String(number).padStart(3, "0")}`;
 
 export const MOCK_MODULES: readonly MockModule[] = [
@@ -57,12 +58,25 @@ export const MOCK_MODULES: readonly MockModule[] = [
   { id: "ci05-capital-investments-and-allocation", topic: CI, number: 5, title: "Capital Investments and Capital Allocation", catalogIds: [m(24)] },
   { id: "ci06-capital-structure", topic: CI, number: 6, title: "Capital Structure", catalogIds: [m(25)] },
   { id: "ci07-business-models", topic: CI, number: 7, title: "Business Models", catalogIds: [m(26)] },
+  { id: "fsa01-intro-financial-statement-analysis", topic: FSA, number: 1, title: "Introduction to Financial Statement Analysis", catalogIds: [m(27)] },
+  { id: "fsa02-analyzing-income-statements", topic: FSA, number: 2, title: "Analyzing Income Statements", catalogIds: [m(28)] },
+  { id: "fsa03-analyzing-balance-sheets", topic: FSA, number: 3, title: "Analyzing Balance Sheets", catalogIds: [m(29)] },
+  { id: "fsa04-analyzing-cash-flows-i", topic: FSA, number: 4, title: "Analyzing Statements of Cash Flows I", catalogIds: [m(30)] },
+  { id: "fsa05-analyzing-cash-flows-ii", topic: FSA, number: 5, title: "Analyzing Statements of Cash Flows II", catalogIds: [m(31)] },
+  { id: "fsa06-analysis-of-inventories", topic: FSA, number: 6, title: "Analysis of Inventories", catalogIds: [m(32)] },
+  { id: "fsa07-analysis-of-long-term-assets", topic: FSA, number: 7, title: "Analysis of Long-Term Assets", catalogIds: [m(33)] },
+  { id: "fsa08-long-term-liabilities-and-equity", topic: FSA, number: 8, title: "Topics in Long-Term Liabilities and Equity", catalogIds: [m(34)] },
+  { id: "fsa09-analysis-of-income-taxes", topic: FSA, number: 9, title: "Analysis of Income Taxes", catalogIds: [m(35)] },
+  { id: "fsa10-financial-reporting-quality", topic: FSA, number: 10, title: "Financial Reporting Quality", catalogIds: [m(36)] },
+  { id: "fsa11-financial-analysis-techniques", topic: FSA, number: 11, title: "Financial Analysis Techniques", catalogIds: [m(37)] },
+  { id: "fsa12-financial-statement-modeling", topic: FSA, number: 12, title: "Introduction to Financial Statement Modeling", catalogIds: [m(38)] },
 ];
 
 const TOPIC_LABEL: Record<MockTopic, { short: string; code: string }> = {
   "Quantitative Methods": { short: "Quant", code: "QM" },
   Economics: { short: "Economics", code: "EC" },
   "Corporate Issuers": { short: "Corporate Issuers", code: "CI" },
+  "Financial Statement Analysis": { short: "FSA", code: "FSA" },
 };
 
 export function mockModuleById(id: string): MockModule | undefined {

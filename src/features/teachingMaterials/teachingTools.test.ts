@@ -4,6 +4,8 @@ import { focusScroll, focusZoom, regionFromDrag, sanitizeRegion } from "./exhibi
 import { sanitizeLessonPath, withCopiedStops, withStop } from "./lessonPathModel";
 import { nextQuickCheck, quickCheckCatalogIds, quickCheckLine, quickCheckPool } from "./quickCheckModel";
 import { MOCK_MODULES } from "../../data/mockModules";
+import { suggestMaterialTopic } from "./materialDetails";
+import { proposeMaterialLabel } from "./materialTypes";
 
 const question = (id: string, moduleId: string): PracticeQuestion => ({
   id, moduleId, conceptId: "c", type: "calculation", difficulty: 3, estimatedSeconds: 90, prompt: `Q ${id}`,
@@ -67,6 +69,28 @@ describe("quick checks", () => {
     expect(quickCheckCatalogIds({ title: "Firms and Market Structure", topic: "Economics" })).toEqual(["cfa-2027-outline-m012"]);
     expect(quickCheckCatalogIds({ title: "Understanding Business Cycle", topic: "Economics" })).toEqual(["cfa-2027-outline-m013"]);
     expect(quickCheckCatalogIds({ title: "The Return and Risk of a Financial Portfolio", topic: "Quantitative Methods" })).toEqual(["cfa-2027-outline-m008"]);
+  });
+
+  it.each([
+    [27, "introduction-to-financial-statement-analysis", "cfa-2027-outline-m027"],
+    [28, "analyzing-income-statements", "cfa-2027-outline-m028"],
+    [29, "analyzing-balance-sheets", "cfa-2027-outline-m029"],
+    [30, "analyzing-statements-of-cash-flows-i", "cfa-2027-outline-m030"],
+    [31, "analyzing-statements-of-cash-flows-ii", "cfa-2027-outline-m031"],
+    [32, "analysis-of-inventories", "cfa-2027-outline-m032"],
+    [33, "analysis-of-long-term-assets", "cfa-2027-outline-m033"],
+    [34, "topics-in-long-term-liabilities-and-equity", "cfa-2027-outline-m034"],
+    [35, "analysis-of-income-taxes", "cfa-2027-outline-m035"],
+    [36, "financial-reporting-quality", "cfa-2027-outline-m036"],
+    [37, "financial-analysis-techniques", "cfa-2027-outline-m037"],
+    [38, "introduction-to-financial-statement-modeling", "cfa-2027-outline-m038"],
+  ])("maps canonical FSA reading %i uploads to the matching Quick Check", (reading, slug, catalogId) => {
+    const filename = "hamad-cfa-financial-statement-analysis-reading-" + reading + "-" + slug + ".pdf";
+    const label = proposeMaterialLabel(filename);
+    const topic = suggestMaterialTopic(filename);
+    expect(label.readingNumber).toBe(reading);
+    expect(topic).toBe("Financial Statement Analysis");
+    expect(quickCheckCatalogIds({ title: label.title, topic })).toEqual([catalogId]);
   });
 
   it("does not guess from a reading number, mixed title, wrong topic or broad topic bank", () => {

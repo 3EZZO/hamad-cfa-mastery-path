@@ -94,11 +94,14 @@ describe("Tutor Admin module tests by topic", () => {
       meta("e02-understanding-business-cycles", "draft"),
       meta("e03-fiscal-policy", "published"),
       meta("ci01-organizational-forms-and-ownership", "published"),
+      meta("fsa01-intro-financial-statement-analysis", "published"),
+      meta("fsa02-analyzing-income-statements", "draft"),
     ];
     state.attempts = [
       attempt("m01-rates-and-returns"),
       attempt("e03-fiscal-policy"),
       attempt("ci01-organizational-forms-and-ownership"),
+      attempt("fsa01-intro-financial-statement-analysis", { score: 6 }),
       // A final attempt: 5/8 first try, then the final.
       attempt("m02-time-value-of-money", { attemptNumber: 2, firstTryScore: 5 }),
     ];
@@ -121,6 +124,9 @@ describe("Tutor Admin module tests by topic", () => {
     expect(topicCounts(root, "Economics")).toBe("3 of 8 uploaded · 1 published · 2 drafts");
     expect(econ.findAll((node) => node.props.className === "mock-admin__module")).toHaveLength(8);
     expect(topicCounts(root, "Corporate Issuers")).toBe("1 of 7 uploaded · 1 published");
+    const fsa = topicGroup(root, "Financial Statement Analysis");
+    expect(topicCounts(root, "Financial Statement Analysis")).toBe("2 of 12 uploaded · 1 published · 1 draft");
+    expect(fsa.findAll((node) => node.props.className === "mock-admin__module")).toHaveLength(12);
   });
 
   it("publishes every draft in a topic after one confirmation that lists them", async () => {
@@ -134,6 +140,19 @@ describe("Tutor Admin module tests by topic", () => {
       ["e01-firm-and-market-structures", true],
       ["e02-understanding-business-cycles", true],
     ]);
+  });
+
+  it("publishes FSA drafts without publishing other topics' drafts", async () => {
+    const root = await render();
+    const fsa = topicGroup(root, "Financial Statement Analysis");
+    await act(async () => button(fsa, "Publish all drafts (1)").props.onClick());
+    const message = (confirm.mock.calls[0] as unknown as [string])[0];
+    expect(message).toContain("Publish 1 Financial Statement Analysis draft");
+    expect(message).toContain("FSA2 Analyzing Income Statements");
+    expect(setMockTestPublished).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ moduleId: "fsa02-analyzing-income-statements", status: "draft" }),
+      true,
+    );
   });
 
   it("publishes nothing when the confirmation is declined", async () => {
@@ -161,7 +180,10 @@ describe("Tutor Admin module tests by topic", () => {
     const table = () => root.findByProps({ className: "mock-table mock-admin__results" });
     const headings = () => table().findAll((node) => node.props.className === "mock-admin__topic-row").map(textOf);
     const filters = root.find((node) => node.props["aria-label"] === "Show results for");
-    expect(headings()).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
+    expect(headings()).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis"]);
+    expect(filters.findAllByType("button").map(textOf)).toEqual([
+      "All topics", "Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis",
+    ]);
     await act(async () => button(filters, "Economics").props.onClick());
     expect(headings()).toEqual(["Economics"]);
     const modules = table().findByType("tbody").findAll((node) => node.type === "tr" && node.props.className === undefined)
@@ -174,11 +196,18 @@ describe("Tutor Admin module tests by topic", () => {
     expect(ciRow.findAllByType("td").map(textOf).slice(0, 3)).toEqual([
       "Corporate Issuers · Module 1", "Completed", "7/8 first try",
     ]);
+
+    await act(async () => button(filters, "Financial Statement Analysis").props.onClick());
+    expect(headings()).toEqual(["Financial Statement Analysis"]);
+    const fsaRow = table().findByProps({ id: "mock-result-student-1-fsa01-intro-financial-statement-analysis" });
+    expect(fsaRow.findAllByType("td").map(textOf).slice(0, 3)).toEqual([
+      "FSA · Module 1", "Completed", "6/8 first try",
+    ]);
   });
 
   it.each([
     ["ci-paper-01", "Corporate Issuers Paper", "Corporate Issuers"],
-    ["fsa-paper-01", "Financial Statement Analysis Paper", "All topics"],
+    ["fsa-paper-01", "Financial Statement Analysis Paper", "Financial Statement Analysis"],
   ])("opens the %s result with the appropriate topic filter", async (id, title, filter) => {
     vi.stubGlobal("window", { setTimeout: vi.fn() });
     state.metas.push({ ...meta(id, "published"), schemaVersion: 2, kind: "paper", questionCount: 45, durationSeconds: 4050 });
@@ -191,6 +220,9 @@ describe("Tutor Admin module tests by topic", () => {
     expect(button(filters, filter).props["aria-pressed"]).toBe(true);
     const result = root.findByProps({ id: `mock-result-student-1-${id}` });
     expect(textOf(result.findAllByType("td")[0]!)).toBe(title);
+    expect(root.findByProps({ className: "mock-table mock-admin__results" }).findAll(
+      node => node.props.className === "mock-admin__topic-row",
+    ).map(textOf)).toEqual([filter, "Mock Exams"]);
     expect(textOf(button(result, "Hide"))).toBe("Hide");
   });
 });

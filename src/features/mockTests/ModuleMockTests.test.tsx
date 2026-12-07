@@ -60,6 +60,7 @@ vi.mock("./MockResults", () => ({ MockResults: () => null }));
 vi.mock("./useExamLock", () => ({ exitFullscreen: vi.fn() }));
 
 import { startFinalMockAttempt } from "../../lib/cloudMockTests";
+import { ModuleMockScores } from "./ModuleMockScores";
 import { ModuleMockTests } from "./ModuleMockTests";
 
 function textOf(node: ReactTestInstance): string {
@@ -244,24 +245,26 @@ describe("Module Tests priority board", () => {
     expect(root.findAll((node) => node.props.className === "mock-next")).toHaveLength(0);
   });
 
-  it("hides Corporate Issuers from the student until its first test is published", async () => {
-    const moduleId = "ci01-organizational-forms-and-ownership";
+  it.each([
+    ["Corporate Issuers", "ci01-organizational-forms-and-ownership", "Organizational Forms, Corporate Issuer Features, and Ownership"],
+    ["Financial Statement Analysis", "fsa01-intro-financial-statement-analysis", "Introduction to Financial Statement Analysis"],
+  ])("hides %s from the student until its first test is published", async (topic, moduleId, title) => {
     cloud.drafts.add(moduleId);
     const student = (await render("student")).root;
     expect(topicNames(student)).toEqual(["Quantitative Methods"]);
     // With a single topic there is nothing to switch between.
     expect(student.findAll((node) => node.props.className === "mock-switch")).toHaveLength(0);
     await act(async () => tree!.unmount());
-    expect(topicNames((await render("tutor")).root)).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers"]);
+    const tutor = (await render("tutor")).root;
+    expect(topicNames(tutor)).toEqual(["Quantitative Methods", "Economics", "Corporate Issuers", "Financial Statement Analysis"]);
+    expect(cardTitles(topicSection(tutor, topic))).toContain(title);
     await act(async () => tree!.unmount());
 
     cloud.drafts.delete(moduleId);
     cloud.published.add(moduleId);
     const published = (await render("student")).root;
-    expect(topicNames(published)).toEqual(["Quantitative Methods", "Corporate Issuers"]);
-    expect(cardTitles(topicSection(published, "Corporate Issuers"))).toEqual([
-      "Organizational Forms, Corporate Issuer Features, and Ownership",
-    ]);
+    expect(topicNames(published)).toEqual(["Quantitative Methods", topic]);
+    expect(cardTitles(topicSection(published, topic))).toEqual([title]);
   });
 
   it("shows a published Economics test in its own group, labelled by topic", async () => {
@@ -279,18 +282,35 @@ describe("Module Tests priority board", () => {
     expect(badges).toEqual(["1 due", "1 to repair"]);
   });
 
-  it("switches between topics and remembers the choice on this device", async () => {
-    cloud.published.add("e08-exchange-rate-calculations");
+  it.each([
+    ["Economics", "e08-exchange-rate-calculations"],
+    ["Financial Statement Analysis", "fsa12-financial-statement-modeling"],
+  ])("switches to %s and remembers the choice on this device", async (topic, moduleId) => {
+    cloud.published.add(moduleId);
     const root = (await render("student")).root;
     const option = (label: string) => root.find((node) => node.type === "button"
       && node.props.className === "mock-switch__option" && textOf(node).startsWith(label));
     expect(option("All topics").props["aria-pressed"]).toBe(true);
-    expect(textOf(option("Economics"))).toBe("Economics1 to do");
-    await act(async () => option("Economics").props.onClick());
-    expect(topicNames(root)).toEqual(["Economics"]);
-    expect(JSON.parse(storage.get("hamad-mock-hub-view")!).topic).toBe("Economics");
+    expect(textOf(option(topic))).toBe(topic + "1 to do");
+    await act(async () => option(topic).props.onClick());
+    expect(topicNames(root)).toEqual([topic]);
+    expect(JSON.parse(storage.get("hamad-mock-hub-view")!)).toMatchObject({ topic, open: { [topic]: true } });
     await act(async () => tree!.unmount());
-    expect(topicNames((await render("student")).root)).toEqual(["Economics"]);
+    expect(topicNames((await render("student")).root)).toEqual([topic]);
+  });
+
+  it("shows FSA scores and trends with first try and final interpreted separately", async () => {
+    const moduleId = "fsa12-financial-statement-modeling";
+    cloud.attempts.set(moduleId, attempt(moduleId, { attemptNumber: 2, firstTryScore: 6, score: 8 }));
+    await act(async () => { tree = create(<ModuleMockScores uid="student-1" role="student" />); });
+    const root = tree!.root;
+
+    const trend = root.findByProps({ "aria-labelledby": "mock-trend-financial-statement-analysis" });
+    expect(textOf(trend)).toContain("avg first try 6.0/8 · 1 graded");
+    expect(textOf(trend.findByType("li"))).toBe("6/8FSA12");
+    const row = root.find((node) => node.type === "li" && String(node.props.className).startsWith("mock-scores__row")
+      && textOf(node).includes("FSA12"));
+    expect(textOf(row.findByProps({ className: "mock-scores__value" }))).toBe("6/8 → final 8/8");
   });
 
   it("folds a topic and its Done list open and closed", async () => {

@@ -8,9 +8,11 @@ import path from "node:path";
  * Generic rules catch private file names and marker strings anywhere. When the
  * private sources are present on this machine (never in CI), a deep check also
  * proves that none of their bytes, hashes, encodings or text reached the build:
- * the branded teaching PDFs, the structured question bank and its images, and
- * every mock test upload. Nothing from these files is stored in the repo.
+ * the branded teaching PDFs, the structured question bank and its images,
+ * standalone practice banks, and every mock test upload. Nothing from these files is stored in the repo.
  */
+const PRACTICE_BANK_FILENAME = /[-_]practice\.json$/i;
+
 export const FORBIDDEN_FILE_PATTERNS = [
   /Hamad_CFA_Level_I_Session_\d+_.*Tutor_Playbook\.pdf$/i,
   /session[-_]?\d+.*playbook.*\.json$/i,
@@ -27,9 +29,10 @@ export const FORBIDDEN_FILE_PATTERNS = [
   /^question-bank\.json$/i,
   /^questions\.jsonl$/i,
   /^finquiz-\d+-(?:prompt|explanation)\.png$/i,
-  // Standalone Corporate Issuers bank exports and module mock notes.
-  /^(?:ci|corporate[-_]issuers)[-_](?:question[-_])?bank\.(?:jsonl?|zip)$/i,
-  /^ci0[1-7][-_](?:[a-z0-9]+[-_])*notes\.(?:md|txt|json)$/i,
+  // Standalone practice, tutor bank exports, and module mock notes.
+  PRACTICE_BANK_FILENAME,
+  /^(?:ci|corporate[-_]issuers|fsa|financial[-_]statement[-_]analysis)[-_](?:question[-_])?bank\.(?:jsonl?|zip)$/i,
+  /^(?:ci0[1-7]|fsa0[1-9]|fsa1[0-2])[-_](?:[a-z0-9]+[-_])*notes\.(?:md|txt|json)$/i,
 ];
 
 export const FORBIDDEN_CONTENT_MARKERS = [
@@ -41,8 +44,13 @@ export const FORBIDDEN_CONTENT_MARKERS = [
   '"sourceFiles": [',
   // Stable question-bank ids; they link a question to its private source.
   "mp-fq-",
+  "qmp-",
+  "ecp-",
+  "cip-",
+  "fsap-",
   // Private teaching-PDF file names and committed synthetic test fixtures.
   "hamad-cfa-reading-",
+  "hamad-cfa-financial-statement-analysis-reading-",
   "synthetic-password-1",
   "Synthetic reading A",
   // The development-only mock preview (src/features/mockTests/DevPaperPreview.tsx)
@@ -136,6 +144,23 @@ export async function bankFingerprints(directory) {
   return [{ label: "private question bank content", hashes, markers }];
 }
 
+/** Published practice bank inputs: file hash and text from prompts and explanations. */
+async function practiceBankFingerprints(directory) {
+  if (!(await exists(directory))) return [];
+  const entries = await readdir(directory, { withFileTypes: true });
+  const fingerprints = [];
+  for (const { name } of entries.filter(entry => entry.isFile() && PRACTICE_BANK_FILENAME.test(entry.name))) {
+    const bytes = await readFile(path.join(directory, name));
+    const bank = JSON.parse(bytes.toString("utf8"));
+    const markers = (bank.questions ?? []).flatMap(question => [
+      ...textWindows(question.prompt, 1, 48),
+      ...textWindows(question.explanation, 2),
+    ]);
+    fingerprints.push({ label: `private practice bank content (${name})`, hashes: [sha256(bytes)], markers });
+  }
+  return fingerprints;
+}
+
 /** Every mock test upload below the directory: stems, explanations and the file itself. */
 export async function mockUploadFingerprints(directory) {
   if (!(await exists(directory))) return [];
@@ -176,10 +201,12 @@ export async function auditBuild(outputDirectory, privateSources = {}) {
     .map(relative);
   const exposedMarkers = [];
 
+  const mockDirs = privateSources.mockDirs ?? [];
   const fingerprints = [
     ...(privateSources.pdfDir ? await pdfFingerprints(privateSources.pdfDir) : []),
     ...(privateSources.bankDir ? await bankFingerprints(privateSources.bankDir) : []),
-    ...(await Promise.all((privateSources.mockDirs ?? []).map(mockUploadFingerprints))).flat(),
+    ...(await Promise.all(mockDirs.map(mockUploadFingerprints))).flat(),
+    ...(await Promise.all(mockDirs.map(directory => practiceBankFingerprints(path.join(directory, "practice-banks"))))).flat(),
   ];
 
   for (const file of files) {

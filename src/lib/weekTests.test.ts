@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAN } from "../data/plan";
+import { mockModuleCode } from "../data/mockModules";
 import { testsForWeek, weekCatalogIds } from "./weekTests";
 
 describe("testsForWeek", () => {
@@ -18,6 +19,14 @@ describe("testsForWeek", () => {
       "ci06-capital-structure",
       "ci07-business-models",
     ]);
+  });
+
+  it.each([
+    [6, ["FSA1", "FSA2", "FSA3", "FSA4", "FSA5"]],
+    [7, ["FSA6", "FSA7", "FSA8", "FSA9", "FSA10"]],
+    [8, ["FSA11", "FSA12"]],
+  ] as const)("finds the FSA tests assigned to Week %i", (week, codes) => {
+    expect(testsForWeek(week).map(mockModuleCode)).toEqual(codes);
   });
 
   it("has no tests outside the plan", () => {

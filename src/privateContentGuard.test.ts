@@ -60,6 +60,53 @@ describe("private content guard", () => {
     expect(result.exposedFiles).toContain("question-bank.json");
   });
 
+  it("blocks private FSA filenames and practice question ids without local sources", async () => {
+    const names = [
+      "fsa-bank.json", "financial-statement-analysis-question-bank.zip",
+      "fsa01-notes.md", "fsa09-tax-notes.txt", "fsa10-notes.json", "fsa12-modeling-notes.md",
+      "fsa-practice.json", "ci-practice.json",
+      "hamad-cfa-financial-statement-analysis-reading-27-introduction-to-financial-statement-analysis.pdf",
+    ];
+    for (const name of names) await put(join(dist, name), "{}");
+    await put(join(dist, "assets", "chunk.js"), 'const ids = ["fsap-synthetic-1", "cip-synthetic-1"];');
+
+    const result = await auditBuild(dist);
+    expect(result.exposedFiles.sort()).toEqual(names.sort());
+    expect(result.exposedMarkers).toEqual([
+      join("assets", "chunk.js") + ": cip-",
+      join("assets", "chunk.js") + ": fsap-",
+    ]);
+  });
+
+  it("allows public FSA module and paper registry ids", async () => {
+    const ids = [
+      ...Array.from({ length: 12 }, (_, index) => "fsa" + String(index + 1).padStart(2, "0") + "-public-module"),
+      "fsa-paper-01",
+    ];
+    await put(join(dist, "fsa-paper-01.json"), JSON.stringify(ids));
+    const result = await auditBuild(dist);
+    expect(result.exposedFiles).toEqual([]);
+    expect(result.exposedMarkers).toEqual([]);
+  });
+
+  it("fingerprints renamed standalone practice banks and bundled question text", async () => {
+    const prompt = "A synthetic filing compares three synthetic tax schedules and asks for the largest closing balance.";
+    const bytes = JSON.stringify({ questions: [{ prompt, explanation: EXPLANATION }] });
+    await put(join(sources.mockDirs[0]!, "practice-banks", "fsa-practice.json"), bytes);
+    await put(join(dist, "assets", "renamed.json"), bytes);
+    await put(join(dist, "assets", "practice-chunk.js"), "export const prompt = " + JSON.stringify(prompt));
+    await put(join(dist, "assets", "practice-review.js"), "export const explanation = " + JSON.stringify(EXPLANATION));
+
+    const result = await auditBuild(dist, { mockDirs: sources.mockDirs });
+    const label = "private practice bank content (fsa-practice.json)";
+    expect(result.deepChecked).toContain(label);
+    expect(result.exposedFiles).toEqual([join("assets", "renamed.json") + " (" + label + ")"]);
+    expect(result.exposedMarkers).toEqual(expect.arrayContaining([
+      join("assets", "practice-chunk.js") + ": " + label,
+      join("assets", "practice-review.js") + ": " + label,
+    ]));
+  });
+
   it("finds a source image copied under another name or inlined as base64", async () => {
     await put(join(dist, "assets", "logo-1a2b.png"), image);
     await put(join(dist, "assets", "inline.js"), `const src = "data:image/png;base64,${image.toString("base64")}";`);
