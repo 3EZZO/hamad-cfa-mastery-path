@@ -107,6 +107,20 @@ describe("private content guard", () => {
     ]));
   });
 
+  it("checks nested practice banks even alongside malformed JSON", async () => {
+    const banks = join(sources.mockDirs[0]!, "practice-banks");
+    await put(join(banks, "broken-practice.json"), "{");
+    await put(join(banks, "topic", "module", "valid-practice.json"),
+      JSON.stringify({ questions: [{ prompt: STEM }] }));
+    await put(join(dist, "nested.js"), JSON.stringify(STEM));
+
+    const result = await auditBuild(dist, { mockDirs: sources.mockDirs });
+    const label = "private practice bank content (valid-practice.json)";
+    expect(result.deepChecked).not.toContain("private practice bank content (broken-practice.json)");
+    expect(result.deepChecked).toContain(label);
+    expect(result.exposedMarkers).toContain("nested.js: " + label);
+  });
+
   it("finds a source image copied under another name or inlined as base64", async () => {
     await put(join(dist, "assets", "logo-1a2b.png"), image);
     await put(join(dist, "assets", "inline.js"), `const src = "data:image/png;base64,${image.toString("base64")}";`);
@@ -125,6 +139,19 @@ describe("private content guard", () => {
     await put(join(dist, "assets", "reader.js"), "const t = 'Synthetic private reading on the term structure of synthetic rates and spreads page 1';");
     const result = await auditBuild(dist, { pdfDir: sources.pdfDir });
     expect(result.exposedMarkers.some((line) => line.includes("private-reading.pdf"))).toBe(true);
+  });
+
+  it.each([
+    { pages: 1, offset: 0 },
+    { pages: 2, offset: 300 },
+  ])("takes an aligned PDF marker at byte $offset for $pages page(s)", async ({ pages, offset }) => {
+    const pdf = Buffer.from(syntheticPdf({ pages, label: "" }));
+    await put(join(sources.pdfDir, "private-reading.pdf"), pdf);
+    const [fingerprint] = await pdfFingerprints(sources.pdfDir);
+    const marker = fingerprint!.markers[1]!;
+    expect(marker.length).toBeGreaterThan(0);
+    expect(marker).toBe(pdf.subarray(offset).toString("base64").slice(8, 120));
+    expect(pdf.toString("base64")).toContain(marker);
   });
 
   it("stops reading a long PDF once its markers are collected", async () => {

@@ -173,7 +173,8 @@ function mergeArrayById<T extends IdentifiedRecord>(
  */
 export function isStateMeaningfullyEmpty(state: TrackerState): boolean {
   const hasCompletedTask = Object.values(state.taskCompletions).some(Boolean);
-  const hasSessionCompletionActivity =
+  const hasSessionActivity =
+    Object.keys(state.sessionOverrides).length > 0 ||
     Object.keys(state.sessionCompletionRequests).length > 0 ||
     Object.keys(state.sessionCompletionReviews).length > 0;
   const hasMastery = Object.values(state.topicMastery).some(
@@ -187,7 +188,7 @@ export function isStateMeaningfullyEmpty(state: TrackerState): boolean {
     state.notes.length > 0 ||
     state.diagnostics.length > 0;
 
-  return !hasCompletedTask && !hasSessionCompletionActivity && !hasMastery && !hasArrayRecords;
+  return !hasCompletedTask && !hasSessionActivity && !hasMastery && !hasArrayRecords;
 }
 
 /**
