@@ -196,6 +196,41 @@ describe("mergeTrackerStates", () => {
     ]);
   });
 
+  it("ignores equivalent section arrays even with reordered object keys", () => {
+    const mock = {
+      id: "m1", date: "2026-08-10", label: "Practice", score: 50, note: "",
+      sections: [{ topic: "Economics", attempted: 2, correct: 1 }],
+    };
+    const base = makeState({ mockScores: [mock] });
+    const local = makeState({ mockScores: [{
+      ...mock, sections: [{ correct: 1, attempted: 2, topic: "Economics" }],
+    }] });
+    const remote = structuredClone(base);
+    remote.mockScores[0].sections![0].correct = 2;
+
+    expect(mergeTrackerStates(base, local, remote)).toEqual(remote);
+    expect(mergeTrackerStates(base, local, makeState()).mockScores).toEqual([]);
+    local.mockScores[0].sections![0].correct = 0;
+    expect(mergeTrackerStates(base, local, remote).mockScores).toEqual(local.mockScores);
+  });
+
+  it("ignores cloned diagnostic priorities but preserves a deliberate reorder", () => {
+    const base = makeState({ diagnostics: [{
+      id: "d1", date: "2026-08-10", sessionNumber: 1, status: "draft",
+      attempted: 10, correct: 7, studyHoursPerWeek: 4, pacingRating: 3,
+      confidenceRating: 3, calculatorReady: true, priorityTopics: ["A", "B"],
+      strengths: "", barriers: "", tutorPlan: "",
+    }] });
+    const local = structuredClone(base);
+    const remote = structuredClone(base);
+    remote.diagnostics[0].priorityTopics = ["C"];
+
+    expect(mergeTrackerStates(base, local, remote)).toEqual(remote);
+    expect(mergeTrackerStates(base, local, makeState()).diagnostics).toEqual([]);
+    local.diagnostics[0].priorityTopics.reverse();
+    expect(mergeTrackerStates(base, local, remote)).toEqual(local);
+  });
+
   it("lets the local value win when both sides edit the same field", () => {
     const baseError = errorEntry("e1", "Original summary");
     const localError = { ...baseError, summary: "Local correction" };

@@ -93,10 +93,6 @@ function pendingBase(pending: PendingSync): CloudRevisionBase | null {
   };
 }
 
-function samePending(left: PendingSync | null, right: PendingSync): boolean {
-  return Boolean(left && left.mutationId === right.mutationId);
-}
-
 function makeMutationId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return crypto.randomUUID();
@@ -136,8 +132,10 @@ export function useTrackerSync(): TrackerSyncController {
   // (parsing two tracker copies from storage) on every render.
   const [initialPending] = useState<PendingSync | null>(loadPendingSync);
   const pendingRef = useRef<PendingSync | null>(initialPending);
-  const flushInFlightRef = useRef(false);
-  const initializingRef = useRef(false);
+  const sessionRef = useRef(0);
+  const activeFlushRef = useRef<Promise<void> | null>(null);
+  const initializingRef = useRef<Promise<void> | null>(null);
+  const replacementRef = useRef<{ state: TrackerState; edited: boolean } | null>(null);
   const canFlushScheduleRef = useRef(false);
   const scheduleWaitReasonRef = useRef<string | null>(null);
   const flushTimerRef = useRef<number | null>(null);
@@ -164,20 +162,25 @@ export function useTrackerSync(): TrackerSyncController {
 
   const queueState = useCallback(
     (state: TrackerState) => {
+      const before = trackerRef.current;
+      const existing = pendingRef.current;
+      const base = existing
+        ? { revision: existing.baseRevision, state: existing.baseState }
+        : baseRef.current ?? {
+            revision: 0,
+            state: hasSavedState() ? before : createDefaultState(),
+          };
       const safeState = setCachedTracker({
         ...state,
         updatedAt: new Date().toISOString(),
       });
-      const existing = pendingRef.current;
-      const base = existing
-        ? {
-            revision: existing.baseRevision,
-            state: existing.baseState,
-          }
-        : baseRef.current ?? {
-            revision: 0,
-            state: createDefaultState(),
-          };
+      // Keep the ordinary queue intact for rollback. Replay only edits made
+      // during the replacement onto its target, never intervening cloud data.
+      const replacement = replacementRef.current;
+      if (replacement) {
+        replacement.state = mergeTrackerStates(before, safeState, replacement.state);
+        replacement.edited = true;
+      }
       const pending: PendingSync = {
         version: 1,
         baseRevision: base.revision,
@@ -194,8 +197,45 @@ export function useTrackerSync(): TrackerSyncController {
     [scheduleFlush, setCachedTracker],
   );
 
+  const acceptWrite = useCallback((
+    envelope: CloudRevisionBase,
+    local: TrackerState | null,
+  ) => {
+    const { revision, state } = envelope;
+    baseRef.current = { revision, state };
+    const latest = pendingRef.current;
+    if (local && latest) {
+      const pending = savePendingSync({
+        ...latest,
+        baseRevision: revision,
+        baseState: state,
+        localState: { ...local, updatedAt: latest.localState.updatedAt },
+      });
+      pendingRef.current = pending;
+      setCachedTracker(pending.localState);
+      setSyncStatus(onlineNow() ? "saving" : "offline");
+      scheduleFlush(0);
+    } else {
+      pendingRef.current = null;
+      clearPendingSync();
+      setCachedTracker(state);
+      setSyncStatus(onlineNow() ? "synced" : "offline");
+    }
+  }, [scheduleFlush, setCachedTracker]);
+
+  const acceptSave = useCallback((
+    captured: PendingSync | null,
+    initial: TrackerState,
+    envelope: CloudRevisionBase,
+  ) => {
+    const latest = pendingRef.current;
+    acceptWrite(envelope, latest && latest.mutationId !== captured?.mutationId
+      ? mergeTrackerStates(initial, latest.localState, envelope.state)
+      : null);
+  }, [acceptWrite]);
+
   const flushPending = useCallback(async () => {
-    if (flushInFlightRef.current || !userRef.current) return;
+    if (!userRef.current || replacementRef.current || initializingRef.current) return;
     if (!canFlushScheduleRef.current) {
       if (scheduleWaitReasonRef.current) {
         setSyncStatus("loading");
@@ -213,7 +253,7 @@ export function useTrackerSync(): TrackerSyncController {
       return;
     }
 
-    flushInFlightRef.current = true;
+    const session = sessionRef.current;
     setSyncStatus("saving");
     setSyncError(null);
     try {
@@ -221,41 +261,10 @@ export function useTrackerSync(): TrackerSyncController {
         captured.localState,
         pendingBase(captured),
       );
-      const latest = pendingRef.current;
-      const acceptedBase: CloudRevisionBase = {
-        revision: result.envelope.revision,
-        state: result.envelope.state,
-      };
-      baseRef.current = acceptedBase;
-
-      if (samePending(latest, captured)) {
-        pendingRef.current = null;
-        clearPendingSync();
-        setCachedTracker(result.envelope.state);
-        setSyncStatus("synced");
-      } else if (latest) {
-        const rebased = mergeTrackerStates(
-          captured.localState,
-          latest.localState,
-          result.envelope.state,
-        );
-        const nextPending: PendingSync = {
-          version: 1,
-          baseRevision: result.envelope.revision,
-          baseState: result.envelope.state,
-          localState: {
-            ...rebased,
-            updatedAt: latest.localState.updatedAt,
-          },
-          queuedAt: latest.queuedAt,
-          mutationId: latest.mutationId,
-        };
-        pendingRef.current = savePendingSync(nextPending);
-        setCachedTracker(nextPending.localState);
-        setSyncStatus("saving");
-        scheduleFlush(0);
-      }
+      if (session !== sessionRef.current) return;
+      acceptSave(captured, captured.localState, result.envelope);
     } catch (error) {
+      if (session !== sessionRef.current) return;
       const cloudError = mapCloudError(error);
       setSyncError(cloudError.message);
       if (cloudError.code === "permission-denied") {
@@ -272,22 +281,38 @@ export function useTrackerSync(): TrackerSyncController {
       ) {
         scheduleFlush(5_000);
       }
-    } finally {
-      flushInFlightRef.current = false;
     }
-  }, [scheduleFlush, setCachedTracker]);
+  }, [acceptSave, scheduleFlush]);
 
-  useEffect(() => {
-    flushRef.current = flushPending;
+  const flush = useCallback(() => {
+    if (activeFlushRef.current) return activeFlushRef.current;
+    const task = flushPending().finally(() => {
+      if (activeFlushRef.current === task) activeFlushRef.current = null;
+    });
+    activeFlushRef.current = task;
+    return task;
   }, [flushPending]);
 
   useEffect(() => {
-    return () => {
-      if (flushTimerRef.current !== null) {
-        window.clearTimeout(flushTimerRef.current);
-      }
-    };
+    flushRef.current = flush;
+  }, [flush]);
+
+  // A promise already sent to the cloud cannot be cancelled. Retire its
+  // session before another account or a remount can own these refs.
+  const retireSession = useCallback(() => {
+    sessionRef.current++;
+    activeFlushRef.current = null;
+    initializingRef.current = null;
+    replacementRef.current = null;
+    baseRef.current = null;
+    canFlushScheduleRef.current = false;
+    if (flushTimerRef.current !== null) {
+      window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(() => retireSession, [retireSession]);
 
   useEffect(() => {
     if (!configuration.configured) return;
@@ -295,6 +320,11 @@ export function useTrackerSync(): TrackerSyncController {
     const unsubscribe = observeAuth(
       (nextUser) => {
         window.clearTimeout(fallbackTimer);
+        if (userRef.current?.uid !== nextUser?.uid) {
+          retireSession();
+          setAuthoritativeReplaceBusy(false);
+          setPrivateNotesBusy(false);
+        }
         userRef.current = nextUser;
         canFlushScheduleRef.current = false;
         scheduleWaitReasonRef.current = null;
@@ -305,7 +335,6 @@ export function useTrackerSync(): TrackerSyncController {
         setAuthError(null);
         setAccessDenied(false);
         if (!nextUser) {
-          baseRef.current = null;
           setTrackerReady(false);
           setSyncStatus("loading");
         }
@@ -320,7 +349,7 @@ export function useTrackerSync(): TrackerSyncController {
       window.clearTimeout(fallbackTimer);
       unsubscribe();
     };
-  }, [configuration.configured]);
+  }, [configuration.configured, retireSession]);
 
   useEffect(() => {
     if (!configuration.configured || !user) return;
@@ -328,8 +357,10 @@ export function useTrackerSync(): TrackerSyncController {
     setMember(null);
     canFlushScheduleRef.current = false;
 
+    const session = sessionRef.current;
     return observeCurrentProjectMember(
       (nextMember) => {
+        if (session !== sessionRef.current) return;
         setMember(nextMember);
         setMemberReady(true);
         if (!nextMember || !nextMember.active) {
@@ -345,6 +376,7 @@ export function useTrackerSync(): TrackerSyncController {
         setSyncError(null);
       },
       (error) => {
+        if (session !== sessionRef.current) return;
         setMember(null);
         setMemberReady(true);
         setAccessDenied(true);
@@ -426,8 +458,10 @@ export function useTrackerSync(): TrackerSyncController {
       setSyncStatus(onlineNow() ? "synced" : "offline");
     };
 
+    const session = sessionRef.current;
     return subscribeToCloudTracker(
       (envelope, sourceScheduleVersion) => {
+        if (session !== sessionRef.current) return;
         setAccessDenied(false);
         const needsMigration = Boolean(envelope && sourceScheduleVersion !== TRACKER_SCHEDULE_VERSION);
         canFlushScheduleRef.current = member.role === "tutor" || !needsMigration;
@@ -435,7 +469,6 @@ export function useTrackerSync(): TrackerSyncController {
           ? "Mohamed needs to open the tracker once to apply the updated schedule. Your changes remain saved on this device."
           : null;
         if (envelope) {
-          initializingRef.current = false;
           if (
             pendingRef.current ||
             !baseRef.current ||
@@ -454,23 +487,28 @@ export function useTrackerSync(): TrackerSyncController {
           return;
         }
 
-        if (initializingRef.current) return;
-        initializingRef.current = true;
-        const initialState = pendingRef.current?.localState ?? trackerRef.current;
-        void initializeCloudTracker(initialState)
+        if (initializingRef.current || replacementRef.current) return;
+        const captured = pendingRef.current;
+        const initialState = captured?.localState ?? trackerRef.current;
+        const previousBase = baseRef.current;
+        initializingRef.current = initializeCloudTracker(initialState)
           .then((result) => {
-            initializingRef.current = false;
-            if (result.created) {
-              pendingRef.current = null;
-              clearPendingSync();
+            if (session !== sessionRef.current) return;
+            const { envelope, created } = result;
+            const current = baseRef.current;
+            if (current && current !== previousBase && current.revision > envelope.revision) {
+              if (pendingRef.current) scheduleFlush(0);
+              return;
             }
-            acceptEnvelope(
-              result.envelope.revision,
-              result.envelope.state,
-            );
+            if (created) {
+              acceptSave(captured, initialState, envelope);
+              setTrackerReady(true);
+            } else {
+              acceptEnvelope(envelope.revision, envelope.state);
+            }
           })
           .catch((error) => {
-            initializingRef.current = false;
+            if (session !== sessionRef.current) return;
             const cloudError = mapCloudError(error);
             setSyncError(cloudError.message);
             if (cloudError.code === "permission-denied") {
@@ -493,9 +531,13 @@ export function useTrackerSync(): TrackerSyncController {
             ) {
               scheduleFlush(5_000);
             }
+          })
+          .finally(() => {
+            if (session === sessionRef.current) initializingRef.current = null;
           });
       },
       (error) => {
+        if (session !== sessionRef.current) return;
         setSyncError(error.message);
         if (error.code === "permission-denied") setAccessDenied(true);
         if (
@@ -518,6 +560,7 @@ export function useTrackerSync(): TrackerSyncController {
       },
     );
   }, [
+    acceptSave,
     configuration.configured,
     member,
     memberReady,
@@ -559,34 +602,29 @@ export function useTrackerSync(): TrackerSyncController {
         throw new Error("Only the Hamad CFA Mastery tutor can replace shared progress.");
       }
 
+      if (replacementRef.current) throw new Error("A replacement is already in progress.");
+      const session = sessionRef.current;
+      const target = normalizeState(state);
+      const replacement = { state: target, edited: false };
+      replacementRef.current = replacement;
       setAuthoritativeReplaceBusy(true);
       setSyncError(null);
       setSyncStatus("saving");
-      if (flushTimerRef.current !== null) {
-        window.clearTimeout(flushTimerRef.current);
-        flushTimerRef.current = null;
-      }
-      while (flushInFlightRef.current) {
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 20));
-      }
-
-      const previousPending = pendingRef.current;
-      pendingRef.current = null;
-      clearPendingSync();
       try {
-        const envelope = await replaceCloudTracker(normalizeState(state));
-        baseRef.current = {
-          revision: envelope.revision,
-          state: envelope.state,
-        };
-        setCachedTracker(envelope.state);
-        setSyncStatus("synced");
+        const active = activeFlushRef.current;
+        const initializing = initializingRef.current;
+        if (active) await active;
+        if (initializing) await initializing;
+        if (session !== sessionRef.current) return;
+        const envelope = await replaceCloudTracker(target);
+        if (session !== sessionRef.current) return;
+        acceptWrite(envelope, replacement.edited
+          ? mergeTrackerStates(target, replacement.state, envelope.state)
+          : null);
       } catch (error) {
+        if (session !== sessionRef.current) return;
         const cloudError = mapCloudError(error);
-        if (previousPending) {
-          pendingRef.current = savePendingSync(previousPending);
-          scheduleFlush(0);
-        }
+        if (pendingRef.current) scheduleFlush(0);
         setSyncError(cloudError.message);
         if (cloudError.code === "permission-denied") setAccessDenied(true);
         setSyncStatus(
@@ -596,10 +634,13 @@ export function useTrackerSync(): TrackerSyncController {
         );
         throw cloudError;
       } finally {
-        setAuthoritativeReplaceBusy(false);
+        if (session === sessionRef.current) {
+          replacementRef.current = null;
+          setAuthoritativeReplaceBusy(false);
+        }
       }
     },
-    [member, scheduleFlush, setCachedTracker],
+    [acceptWrite, member, scheduleFlush],
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -633,14 +674,15 @@ export function useTrackerSync(): TrackerSyncController {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      await flushRef.current();
-      await signOutCloud();
+      const session = sessionRef.current;
+      await flush();
+      if (session === sessionRef.current) await signOutCloud();
     } catch (error) {
       setAuthError(getCloudErrorMessage(error));
     } finally {
       setAuthBusy(false);
     }
-  }, []);
+  }, [flush]);
 
   const retrySync = useCallback(() => {
     setAccessDenied(false);
@@ -654,17 +696,18 @@ export function useTrackerSync(): TrackerSyncController {
       if (!member?.active || member.role !== "tutor") {
         throw new Error("Only the Hamad CFA Mastery tutor can access private notes.");
       }
+      const session = sessionRef.current;
       setPrivateNotesBusy(true);
       setPrivateNotesError(null);
       try {
         const envelope = await mutatePrivateTutorNotes(recipe);
-        setPrivateTutorNotes(envelope.notes);
+        if (session === sessionRef.current) setPrivateTutorNotes(envelope.notes);
       } catch (error) {
         const message = getCloudErrorMessage(error);
-        setPrivateNotesError(message);
+        if (session === sessionRef.current) setPrivateNotesError(message);
         throw error;
       } finally {
-        setPrivateNotesBusy(false);
+        if (session === sessionRef.current) setPrivateNotesBusy(false);
       }
     },
     [member],

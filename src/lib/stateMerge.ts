@@ -12,7 +12,16 @@ function valuesEqual(left: unknown, right: unknown): boolean {
     typeof left === "object" && left !== null &&
     typeof right === "object" && right !== null
   ) {
-    return JSON.stringify(left) === JSON.stringify(right);
+    if (Array.isArray(left) || Array.isArray(right)) {
+      return Array.isArray(left) && Array.isArray(right) &&
+        left.length === right.length &&
+        left.every((value, index) => valuesEqual(value, right[index]));
+    }
+    const a = left as Record<string, unknown>;
+    const b = right as Record<string, unknown>;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every((key) => hasOwn(b, key) && valuesEqual(a[key], b[key]));
   }
   return false;
 }
@@ -66,7 +75,7 @@ function changedRecordKeys<T extends IdentifiedRecord>(
       existedInBase !== existsLocally ||
       (existedInBase &&
         existsLocally &&
-        !Object.is(baseRecord[key], localRecord[key]))
+        !valuesEqual(baseRecord[key], localRecord[key]))
     );
   });
 }
