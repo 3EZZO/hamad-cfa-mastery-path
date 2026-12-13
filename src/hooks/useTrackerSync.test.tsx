@@ -79,17 +79,15 @@ describe("useTrackerSync", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.stubGlobal("navigator", { onLine: true });
     const store = new Map<string, string>();
-    vi.stubGlobal("window", {
+    vi.stubGlobal("window", Object.assign(new EventTarget(), {
       localStorage: {
         getItem: (key: string) => store.get(key) ?? null,
         setItem: (key: string, value: string) => { store.set(key, value); },
         removeItem: (key: string) => store.delete(key),
       },
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
       setTimeout,
       clearTimeout,
-    });
+    }));
   });
   afterEach(async () => {
     if (tree) await act(async () => tree!.unmount());
@@ -123,6 +121,26 @@ describe("useTrackerSync", () => {
     await act(async () => snapshot(state("remote")));
     expect(sync.trackerReady).toBe(true);
     expect(sync.tracker.taskCompletions).toEqual({ remote: true });
+  });
+
+  it.each([
+    { received: false, expected: "loading" },
+    { received: true, expected: "synced" },
+  ])("reconnects with an empty queue as $expected (snapshot received: $received)", async ({ received, expected }) => {
+    await connect(received ? state("remote") : undefined);
+    if (!received) {
+      // A missing document enables flushing, but failed creation leaves no baseline.
+      cloud.initializeCloudTracker.mockRejectedValueOnce(Object.assign(new Error("offline"), { code: "network-unavailable" }));
+      await act(async () => snapshot(null));
+    }
+    vi.stubGlobal("navigator", { onLine: false });
+    await act(async () => { window.dispatchEvent(new Event("offline")); });
+    expect(sync.syncStatus).toBe("offline");
+    vi.stubGlobal("navigator", { onLine: true });
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await advance(0);
+    expect(sync.syncStatus).toBe(expected);
+    expect(cloud.saveCloudTracker).not.toHaveBeenCalled();
   });
 
   it("rebases a newer edit on creation and flushes it against the created revision", async () => {
