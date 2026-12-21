@@ -245,7 +245,7 @@ export function useTrackerSync(): TrackerSyncController {
     }
     const captured = pendingRef.current;
     if (!captured) {
-      if (onlineNow()) setSyncStatus("synced");
+      if (onlineNow() && baseRef.current) setSyncStatus("synced");
       return;
     }
     if (!onlineNow()) {

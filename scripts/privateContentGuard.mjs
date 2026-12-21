@@ -107,7 +107,7 @@ export async function pdfFingerprints(directory) {
   for (const name of names) {
     const bytes = await readFile(path.join(directory, name));
     const digest = sha256(bytes);
-    const markers = [digest, bytesMarker(bytes, 0)];
+    const markers = [digest, bytesMarker(bytes, bytes.length >= 600 ? 300 : 0)];
     const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
     const document = await task.promise;
     // Stop paging once the markers are collected: an 888-page edition needs no more.
@@ -147,16 +147,21 @@ export async function bankFingerprints(directory) {
 /** Published practice bank inputs: file hash and text from prompts and explanations. */
 async function practiceBankFingerprints(directory) {
   if (!(await exists(directory))) return [];
-  const entries = await readdir(directory, { withFileTypes: true });
+  const files = (await filesBelow(directory)).filter(file => PRACTICE_BANK_FILENAME.test(path.basename(file)));
   const fingerprints = [];
-  for (const { name } of entries.filter(entry => entry.isFile() && PRACTICE_BANK_FILENAME.test(entry.name))) {
-    const bytes = await readFile(path.join(directory, name));
-    const bank = JSON.parse(bytes.toString("utf8"));
+  for (const file of files) {
+    const bytes = await readFile(file);
+    let bank;
+    try {
+      bank = JSON.parse(bytes.toString("utf8"));
+    } catch {
+      continue;
+    }
     const markers = (bank.questions ?? []).flatMap(question => [
       ...textWindows(question.prompt, 1, 48),
       ...textWindows(question.explanation, 2),
     ]);
-    fingerprints.push({ label: `private practice bank content (${name})`, hashes: [sha256(bytes)], markers });
+    fingerprints.push({ label: `private practice bank content (${path.basename(file)})`, hashes: [sha256(bytes)], markers });
   }
   return fingerprints;
 }

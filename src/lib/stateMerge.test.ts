@@ -92,6 +92,15 @@ describe("isStateMeaningfullyEmpty", () => {
     expect(isStateMeaningfullyEmpty(state)).toBe(true);
   });
 
+  it("counts an override as meaningful even without other progress", () => {
+    const state = makeState({
+      sessionOverrides: {
+        "2": { sessionNumber: 2, date: "2026-08-24", reason: "Travel", updatedAt: "2026-08-13T00:00:00.000Z" },
+      },
+    });
+    expect(isStateMeaningfullyEmpty(state)).toBe(false);
+  });
+
   it("recognizes map progress and array records", () => {
     expect(
       isStateMeaningfullyEmpty(
